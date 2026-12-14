@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.env
+*.secret
+.databricks/
+sample_data/*.jsonl
+sample_data/*.csv
+.DS_Store

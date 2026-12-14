@@ -1,0 +1,75 @@
+{
+  "_comment": "Configurarea proiectului. NU puneti chei sau parole aici: secretele vin din Key Vault (Databricks secret scope). Vezi README, sectiunea 'Doua medii'.",
+
+  "_catalog_comment": "Azure Databricks: 'tbox_ext'. Databricks Free Edition: 'workspace' (catalogul implicit; nu puteti crea altul).",
+  "catalog": "tbox_ext",
+  "schemas": {"bronze": "bronze", "silver": "silver", "gold": "gold"},
+
+  "storage": {
+    "_comment": "Azure: abfss://... . Free Edition: un Volume, ex. /Volumes/workspace/bronze/raw/arxiv/ (fisierele urcate din UI, intr-un subfolder yyyy-MM-dd).",
+    "arxiv_bronze_path": "abfss://bronze@<numele-contului-adls>.dfs.core.windows.net/arxiv/",
+    "cso_bronze_path": "abfss://bronze@<numele-contului-adls>.dfs.core.windows.net/cso/"
+  },
+
+  "arxiv": {
+    "categories": ["cs.AI", "cs.CL", "cs.LG", "cs.IR", "cs.CV", "cs.DB", "cs.DC", "cs.SE"],
+    "year_from": 2015,
+    "year_to": 2026,
+    "min_abstract_chars": 200
+  },
+
+  "cso": {
+    "relations_used": ["superTopicOf", "relatedEquivalent", "preferentialEquivalent", "contributesTo"]
+  },
+
+  "holdout_stub": {
+    "_comment": "Folosit DOAR pana cand Membrul B livreaza gold.holdout. B il inlocuieste.",
+    "fraction": 0.2,
+    "seed": 42,
+    "min_depth": 2
+  },
+
+  "candidates": {
+    "ngram_min": 1,
+    "ngram_max": 4,
+    "min_doc_freq": 15,
+    "max_candidates": 20000,
+    "contexts_per_candidate": 5,
+    "max_context_chars": 400,
+    "llm_filter_enabled": true,
+    "llm_filter_top_n": 3000,
+    "llm_filter_batch": 40
+  },
+
+  "embeddings": {
+    "_comment": "provider: 'sentence_transformers' (gratuit, ruleaza pe cluster) sau 'azure_openai' (API).",
+    "provider": "sentence_transformers",
+    "st_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "secret_scope": "kv-tbox",
+    "endpoint_secret": "aoai-endpoint",
+    "key_secret": "aoai-key",
+    "use_entra_id": false,
+    "deployment": "text-embedding-3-small",
+    "dimensions": 512,
+    "batch_size": 64,
+    "parallel_requests": 4,
+    "api_version": "2024-10-21"
+  },
+
+  "anchoring": {
+    "top_k": 10,
+    "_tau_comment": "Pragul tau din Cursul 8. null = fara prag. Se calibreaza pe holdout (vezi README), depinde de modelul de embeddings.",
+    "tau": null,
+    "oracle_llm_sample": null,
+    "novel_llm_sample": 300,
+    "_llm_comment": "llm_provider: 'azure_openai' (rerank_deployment) sau 'openai_compatible' (llm_base_url + llm_model, cheia in secretul llm_key_secret).",
+    "llm_provider": "azure_openai",
+    "rerank_deployment": "<numele-deployment-ului-de-chat>",
+    "llm_base_url": "",
+    "llm_model": "",
+    "llm_key_secret": "llm-key",
+    "rerank_temperature": 0.0,
+    "rerank_parallel_requests": 4,
+    "max_reanchor_iterations": 2
+  }
+}

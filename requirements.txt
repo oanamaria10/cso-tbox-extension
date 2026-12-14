@@ -1,0 +1,7 @@
+# Local (teste): doar numpy si pandas
+numpy>=1.24
+pandas>=2.0
+# Databricks (librarii de cluster / Environment pe serverless). pyspark si mlflow sunt deja in runtime.
+openai>=1.40,<2
+azure-identity>=1.15
+sentence-transformers>=2.7     # doar daca embeddings.provider = "sentence_transformers"

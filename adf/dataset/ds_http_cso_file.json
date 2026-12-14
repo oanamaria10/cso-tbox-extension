@@ -1,0 +1,24 @@
+{
+  "name": "ds_http_cso_file",
+  "properties": {
+    "linkedServiceName": {
+      "referenceName": "ls_http_cso",
+      "type": "LinkedServiceReference"
+    },
+    "type": "Binary",
+    "parameters": {
+      "relativeUrl": {
+        "type": "string"
+      }
+    },
+    "typeProperties": {
+      "location": {
+        "type": "HttpServerLocation",
+        "relativeUrl": {
+          "value": "@dataset().relativeUrl",
+          "type": "Expression"
+        }
+      }
+    }
+  }
+}

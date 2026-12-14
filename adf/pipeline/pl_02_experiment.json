@@ -1,0 +1,336 @@
+{
+  "name": "pl_02_experiment",
+  "properties": {
+    "description": "Candidati -> embeddings -> ancorare (B0,B1,B2,B4) -> validare (B) -> bucla Until de re-ancorare -> evaluare (B).",
+    "parameters": {
+      "run_id": {
+        "type": "string",
+        "defaultValue": "dev-001"
+      },
+      "repo_path": {
+        "type": "string",
+        "defaultValue": "/Workspace/Users/<email>/cso-tbox-extension/notebooks/"
+      },
+      "max_iterations": {
+        "type": "int",
+        "defaultValue": 2
+      },
+      "validate_notebook": {
+        "type": "string",
+        "defaultValue": "member_b/11_validate_STUB"
+      }
+    },
+    "variables": {
+      "iter": {
+        "type": "String",
+        "defaultValue": "0"
+      },
+      "iter_tmp": {
+        "type": "String",
+        "defaultValue": "0"
+      },
+      "remaining": {
+        "type": "String",
+        "defaultValue": "0"
+      }
+    },
+    "activities": [
+      {
+        "name": "NB_03_candidates",
+        "type": "DatabricksNotebook",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.04:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 120,
+          "secureOutput": false
+        },
+        "linkedServiceName": {
+          "referenceName": "ls_databricks",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "notebookPath": {
+            "value": "@concat(pipeline().parameters.repo_path, 'member_a/03_extract_candidates')",
+            "type": "Expression"
+          },
+          "baseParameters": {
+            "run_id": {
+              "value": "@pipeline().parameters.run_id",
+              "type": "Expression"
+            }
+          }
+        }
+      },
+      {
+        "name": "NB_04_embeddings",
+        "type": "DatabricksNotebook",
+        "dependsOn": [
+          {
+            "activity": "NB_03_candidates",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.04:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 120,
+          "secureOutput": false
+        },
+        "linkedServiceName": {
+          "referenceName": "ls_databricks",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "notebookPath": {
+            "value": "@concat(pipeline().parameters.repo_path, 'member_a/04_embeddings')",
+            "type": "Expression"
+          },
+          "baseParameters": {
+            "run_id": {
+              "value": "@pipeline().parameters.run_id",
+              "type": "Expression"
+            }
+          }
+        }
+      },
+      {
+        "name": "NB_05_anchoring",
+        "type": "DatabricksNotebook",
+        "dependsOn": [
+          {
+            "activity": "NB_04_embeddings",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.04:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 120,
+          "secureOutput": false
+        },
+        "linkedServiceName": {
+          "referenceName": "ls_databricks",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "notebookPath": {
+            "value": "@concat(pipeline().parameters.repo_path, 'member_a/05_anchoring')",
+            "type": "Expression"
+          },
+          "baseParameters": {
+            "run_id": {
+              "value": "@pipeline().parameters.run_id",
+              "type": "Expression"
+            }
+          }
+        }
+      },
+      {
+        "name": "NB_11_validate_it0",
+        "type": "DatabricksNotebook",
+        "dependsOn": [
+          {
+            "activity": "NB_05_anchoring",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.04:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 120,
+          "secureOutput": false
+        },
+        "linkedServiceName": {
+          "referenceName": "ls_databricks",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "notebookPath": {
+            "value": "@concat(pipeline().parameters.repo_path, pipeline().parameters.validate_notebook)",
+            "type": "Expression"
+          },
+          "baseParameters": {
+            "run_id": {
+              "value": "@pipeline().parameters.run_id",
+              "type": "Expression"
+            },
+            "iteration": "0"
+          }
+        }
+      },
+      {
+        "name": "Set_remaining_it0",
+        "type": "SetVariable",
+        "dependsOn": [
+          {
+            "activity": "NB_11_validate_it0",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "variableName": "remaining",
+          "value": {
+            "value": "@string(activity('NB_11_validate_it0').output.runOutput.n_rejected_b4)",
+            "type": "Expression"
+          }
+        }
+      },
+      {
+        "name": "Until_closed_loop",
+        "type": "Until",
+        "typeProperties": {
+          "expression": {
+            "value": "@or(equals(variables('remaining'), '0'), greaterOrEquals(int(variables('iter')), pipeline().parameters.max_iterations))",
+            "type": "Expression"
+          },
+          "timeout": "0.06:00:00",
+          "activities": [
+            {
+              "name": "Set_iter_tmp",
+              "type": "SetVariable",
+              "typeProperties": {
+                "variableName": "iter_tmp",
+                "value": {
+                  "value": "@string(add(int(variables('iter')), 1))",
+                  "type": "Expression"
+                }
+              }
+            },
+            {
+              "name": "Set_iter",
+              "type": "SetVariable",
+              "dependsOn": [
+                {
+                  "activity": "Set_iter_tmp",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "typeProperties": {
+                "variableName": "iter",
+                "value": {
+                  "value": "@variables('iter_tmp')",
+                  "type": "Expression"
+                }
+              }
+            },
+            {
+              "name": "NB_06_reanchor",
+              "type": "DatabricksNotebook",
+              "dependsOn": [
+                {
+                  "activity": "Set_iter",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "policy": {
+                "timeout": "0.04:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 120,
+                "secureOutput": false
+              },
+              "linkedServiceName": {
+                "referenceName": "ls_databricks",
+                "type": "LinkedServiceReference"
+              },
+              "typeProperties": {
+                "notebookPath": {
+                  "value": "@concat(pipeline().parameters.repo_path, 'member_a/06_reanchor')",
+                  "type": "Expression"
+                },
+                "baseParameters": {
+                  "run_id": {
+                    "value": "@pipeline().parameters.run_id",
+                    "type": "Expression"
+                  },
+                  "iteration": {
+                    "value": "@variables('iter')",
+                    "type": "Expression"
+                  }
+                }
+              }
+            },
+            {
+              "name": "NB_11_validate_loop",
+              "type": "DatabricksNotebook",
+              "dependsOn": [
+                {
+                  "activity": "NB_06_reanchor",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "policy": {
+                "timeout": "0.04:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 120,
+                "secureOutput": false
+              },
+              "linkedServiceName": {
+                "referenceName": "ls_databricks",
+                "type": "LinkedServiceReference"
+              },
+              "typeProperties": {
+                "notebookPath": {
+                  "value": "@concat(pipeline().parameters.repo_path, pipeline().parameters.validate_notebook)",
+                  "type": "Expression"
+                },
+                "baseParameters": {
+                  "run_id": {
+                    "value": "@pipeline().parameters.run_id",
+                    "type": "Expression"
+                  },
+                  "iteration": {
+                    "value": "@variables('iter')",
+                    "type": "Expression"
+                  }
+                }
+              }
+            },
+            {
+              "name": "Set_remaining",
+              "type": "SetVariable",
+              "dependsOn": [
+                {
+                  "activity": "NB_11_validate_loop",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "typeProperties": {
+                "variableName": "remaining",
+                "value": {
+                  "value": "@string(activity('NB_11_validate_loop').output.runOutput.n_rejected_b4)",
+                  "type": "Expression"
+                }
+              }
+            }
+          ]
+        },
+        "dependsOn": [
+          {
+            "activity": "Set_remaining_it0",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "description": "Until verifica conditia DUPA corp, deci corpul ruleaza o data chiar daca nu exista respingeri; 06_reanchor iese imediat cu 0 propuneri (fara apeluri LLM). Nu il punem intr-un If: ADF nu permite Until imbricat in If."
+      }
+    ]
+  }
+}

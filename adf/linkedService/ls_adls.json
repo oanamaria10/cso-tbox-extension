@@ -1,0 +1,10 @@
+{
+  "name": "ls_adls",
+  "properties": {
+    "type": "AzureBlobFS",
+    "description": "ADLS Gen2. Autentificare cu identitatea gestionata a ADF (rol Storage Blob Data Contributor).",
+    "typeProperties": {
+      "url": "https://<numele-contului-adls>.dfs.core.windows.net/"
+    }
+  }
+}

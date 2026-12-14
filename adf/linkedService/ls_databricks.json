@@ -1,0 +1,13 @@
+{
+  "name": "ls_databricks",
+  "properties": {
+    "type": "AzureDatabricks",
+    "description": "Autentificare MSI: identitatea ADF trebuie sa fie Contributor pe workspace-ul Databricks.",
+    "typeProperties": {
+      "domain": "https://<adb-xxxx>.azuredatabricks.net",
+      "authentication": "MSI",
+      "workspaceResourceId": "/subscriptions/<sub-id>/resourceGroups/<rg>/providers/Microsoft.Databricks/workspaces/<workspace>",
+      "existingClusterId": "<cluster-id>"
+    }
+  }
+}

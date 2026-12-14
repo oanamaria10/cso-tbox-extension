@@ -1,0 +1,21 @@
+{
+  "name": "ls_http_kaggle",
+  "properties": {
+    "type": "HttpServer",
+    "description": "API Kaggle (Basic auth: username Kaggle + cheie API din Key Vault).",
+    "typeProperties": {
+      "url": "https://www.kaggle.com/",
+      "authenticationType": "Basic",
+      "userName": "<utilizator-kaggle>",
+      "enableServerCertificateValidation": true,
+      "password": {
+        "type": "AzureKeyVaultSecret",
+        "store": {
+          "referenceName": "ls_keyvault",
+          "type": "LinkedServiceReference"
+        },
+        "secretName": "kaggle-api-key"
+      }
+    }
+  }
+}

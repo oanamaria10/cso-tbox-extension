@@ -1,0 +1,25 @@
+{
+  "name": "ds_adls_bronze_folder",
+  "properties": {
+    "linkedServiceName": {
+      "referenceName": "ls_adls",
+      "type": "LinkedServiceReference"
+    },
+    "type": "Binary",
+    "parameters": {
+      "folder": {
+        "type": "string"
+      }
+    },
+    "typeProperties": {
+      "location": {
+        "type": "AzureBlobFSLocation",
+        "fileSystem": "bronze",
+        "folderPath": {
+          "value": "@dataset().folder",
+          "type": "Expression"
+        }
+      }
+    }
+  }
+}

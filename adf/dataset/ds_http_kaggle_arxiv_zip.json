@@ -1,0 +1,19 @@
+{
+  "name": "ds_http_kaggle_arxiv_zip",
+  "properties": {
+    "linkedServiceName": {
+      "referenceName": "ls_http_kaggle",
+      "type": "LinkedServiceReference"
+    },
+    "type": "Binary",
+    "typeProperties": {
+      "location": {
+        "type": "HttpServerLocation",
+        "relativeUrl": "api/v1/datasets/download/Cornell-University/arxiv"
+      },
+      "compression": {
+        "type": "ZipDeflate"
+      }
+    }
+  }
+}

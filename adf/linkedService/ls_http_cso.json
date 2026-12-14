@@ -1,0 +1,11 @@
+{
+  "name": "ls_http_cso",
+  "properties": {
+    "type": "HttpServer",
+    "typeProperties": {
+      "url": "https://cso.kmi.open.ac.uk/",
+      "authenticationType": "Anonymous",
+      "enableServerCertificateValidation": true
+    }
+  }
+}

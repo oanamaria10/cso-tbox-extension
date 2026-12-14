@@ -1,0 +1,9 @@
+{
+  "name": "ls_keyvault",
+  "properties": {
+    "type": "AzureKeyVault",
+    "typeProperties": {
+      "baseUrl": "https://<numele-key-vault>.vault.azure.net/"
+    }
+  }
+}

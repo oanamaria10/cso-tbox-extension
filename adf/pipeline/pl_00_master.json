@@ -1,0 +1,68 @@
+{
+  "name": "pl_00_master",
+  "properties": {
+    "description": "Ruleaza totul: ingestie, apoi experimentul.",
+    "parameters": {
+      "run_id": {
+        "type": "string",
+        "defaultValue": "dev-001"
+      },
+      "repo_path": {
+        "type": "string",
+        "defaultValue": "/Workspace/Users/<email>/cso-tbox-extension/notebooks/"
+      }
+    },
+    "activities": [
+      {
+        "name": "Run_ingest",
+        "type": "ExecutePipeline",
+        "typeProperties": {
+          "pipeline": {
+            "referenceName": "pl_01_ingest",
+            "type": "PipelineReference"
+          },
+          "waitOnCompletion": true,
+          "parameters": {
+            "run_id": {
+              "value": "@pipeline().parameters.run_id",
+              "type": "Expression"
+            },
+            "repo_path": {
+              "value": "@pipeline().parameters.repo_path",
+              "type": "Expression"
+            }
+          }
+        }
+      },
+      {
+        "name": "Run_experiment",
+        "type": "ExecutePipeline",
+        "dependsOn": [
+          {
+            "activity": "Run_ingest",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "pipeline": {
+            "referenceName": "pl_02_experiment",
+            "type": "PipelineReference"
+          },
+          "waitOnCompletion": true,
+          "parameters": {
+            "run_id": {
+              "value": "@pipeline().parameters.run_id",
+              "type": "Expression"
+            },
+            "repo_path": {
+              "value": "@pipeline().parameters.repo_path",
+              "type": "Expression"
+            }
+          }
+        }
+      }
+    ]
+  }
+}
