@@ -1,14 +1,3 @@
-"""CSO -> OWL si verificare cu reasoner (Membrul B).
-
-    A superTopicOf B      ->  B rdfs:subClassOf A          (fiecare noțiune = o clasa OWL)
-    sinonime (relatedEquivalent / preferentialEquivalent)
-                          ->  DECIZIE D12: NU clase echivalente, ci `skos:altLabel` pe clasa preferata.
-    perechi de ramuri disjuncte (branches.py) -> owl:AllDisjointClasses
-
-Reasoner: HermiT prin owlready2 (cere Java). Daca Java lipseste, `find_unsatisfiable` cade pe o
-verificare echivalenta in Python (suficienta pentru axiomele noastre: subsumare + disjunctie)
-si spune clar ce backend a rulat. NU pretindeti "verificat cu HermiT" in paper daca a rulat `python`.
-"""
 from __future__ import annotations
 
 import shutil
@@ -23,7 +12,6 @@ BASE_IRI = "http://example.org/cso-tbox-ext/"
 
 
 def _safe(name: str) -> str:
-    """Nume de clasa valid in IRI (ex. 'c++' sau 'c#' nu pot aparea direct)."""
     return quote(name, safe="-_.~")
 
 
@@ -38,11 +26,6 @@ def java_available() -> bool:
 
 def build_ontology(tx: Taxonomy, disjoint_pairs: Iterable[tuple[str, str]] = (),
                    extra_classes: dict[str, list[str]] | None = None, iri: str = BASE_IRI + "tbox.owl"):
-    """Construieste ontologia owlready2 din taxonomie.
-
-    `extra_classes`: {clasa_noua: [superclase...]} = candidatii propusi (t ⊑ p si t ⊑ dovada).
-    Intoarce (onto, {topic_id: clasa}). Foloseste un World separat: nu polueaza `default_world`.
-    """
     from owlready2 import AllDisjoint, AnnotationProperty, Thing, World, types
 
     world = World()
@@ -59,7 +42,7 @@ def build_ontology(tx: Taxonomy, disjoint_pairs: Iterable[tuple[str, str]] = (),
             parents = [cls[p] for p in sorted(tx.parents.get(t, ())) if p in cls]
             if parents:
                 cls[t].is_a = parents
-        for t, syns in tx.equivalents.items():                        # D12: sinonim = eticheta alternativa
+        for t, syns in tx.equivalents.items():
             if t in cls:
                 cls[t].altLabel = [tx.labels[s] for s in sorted(syns) if s in tx.labels]
         for a, b in disjoint_pairs:
@@ -78,7 +61,6 @@ def save_owl(onto, path: str) -> None:
 
 def _unsat_python(tx: Taxonomy, disjoint_pairs: Iterable[tuple[str, str]],
                   extra: dict[str, list[str]]) -> list[str]:
-    """O clasa C e nesatisfiabila daca strabunii ei (inclusiv ea) contin doua clase disjuncte."""
     dis = {frozenset(p) for p in disjoint_pairs}
     out = []
     for new, supers in extra.items():
@@ -88,7 +70,7 @@ def _unsat_python(tx: Taxonomy, disjoint_pairs: Iterable[tuple[str, str]],
         ancl = sorted(anc)
         if any(frozenset((a, b)) in dis for i, a in enumerate(ancl) for b in ancl[i + 1:]):
             out.append(new)
-    for t in tx.topics:                                               # si clasele existente (audit al ontologiei)
+    for t in tx.topics:
         anc = tx.ancestors(t) | {t}
         ancl = sorted(anc)
         if any(frozenset((a, b)) in dis for i, a in enumerate(ancl) for b in ancl[i + 1:]):
@@ -99,12 +81,6 @@ def _unsat_python(tx: Taxonomy, disjoint_pairs: Iterable[tuple[str, str]],
 def find_unsatisfiable(tx: Taxonomy, model: BranchModel | None = None,
                        extra_classes: dict[str, list[str]] | None = None,
                        backend: str = "auto") -> dict:
-    """Clasele nesatisfiabile dupa adaugarea `extra_classes`.
-
-    backend: 'hermit' (cere Java), 'python', sau 'auto' (hermit daca exista Java, altfel python).
-    Intoarce {'backend', 'consistent', 'unsatisfiable': [...]}. `consistent` = ontologia nu e
-    globala inconsistenta (clasele nesatisfiabile NU o fac inconsistenta, dar sunt contradictii).
-    """
     pairs = model.pairs() if model else []
     extra = extra_classes or {}
     use_hermit = backend == "hermit" or (backend == "auto" and java_available())
@@ -123,7 +99,6 @@ def find_unsatisfiable(tx: Taxonomy, model: BranchModel | None = None,
 
 
 def structural_report(tx: Taxonomy) -> dict:
-    """Controale simple inaintea reasoner-ului: cicluri, clase fara parinte, radacini."""
     color: dict[str, int] = {}
     cyc: list[str] = []
 

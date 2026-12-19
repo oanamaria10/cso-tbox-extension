@@ -1,10 +1,8 @@
 # Databricks notebook source
-# MAGIC %md
-# MAGIC # 11 · Validator simbolic REAL (Membrul B)
-# MAGIC Înlocuiește `11_validate_STUB`: aceiași parametri (`run_id`, `iteration`), aceeași ieșire (`gold.validation_results`).
-# MAGIC Reguli: R0 părinte necunoscut, R1 duplicat, R2 prea general, R4 ramuri disjuncte (dovadă din categoriile arXiv),
-# MAGIC R3 nu e cel mai specific. `iteration = 0` validează B2 și B4; `iteration >= 1` doar B4.
-# MAGIC În ADF: `validate_notebook = member_b/11_validate`.
+
+# COMMAND ----------
+
+# MAGIC %pip install -q z3-solver owlready2
 
 # COMMAND ----------
 
@@ -33,12 +31,12 @@ rows = [r.asDict() for r in spark.table(T_ANCHOR)
                 & F.col("method").isin(methods)).collect()]
 cand_ids = list({r["candidate_id"] for r in rows})
 
-# opțiunile B1 ale acelorași candidați (pentru R3 și pentru lista de părinți interziși)
+
 b1 = [r.asDict() for r in spark.table(T_ANCHOR)
       .filter((F.col("run_id") == RUN_ID) & (F.col("method") == "B1") & (F.col("iteration") == 0)
               & F.col("candidate_id").isin(cand_ids)).collect()] if cand_ids else []
 
-# categoria primară a articolelor-sursă (doar cele care apar în context_sources)
+
 src_ids = sorted({s for r in rows for s in (r["context_sources"] or [])})
 paper_primary = {}
 if src_ids:
@@ -55,6 +53,7 @@ if out:
     spark.createDataFrame(out, schema).write.format("delta").mode("append").saveAsTable(T_VALID)
 
 from collections import Counter
+print("Z3 activ:", validator.z3_active, validator.z3_stats)
 print("verdicte:", dict(Counter((v["method"], v["violated_axiom"] or v["verdict"]) for v in out)))
 n_rej = sum(1 for v in out if v["verdict"] == "rejected" and v["method"] == "B4")
 log_mlflow({"iteration": ITER, "rules": CFG["member_b"]["validator"]["rules"]},
