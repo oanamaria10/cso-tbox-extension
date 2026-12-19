@@ -2,6 +2,10 @@
 
 # COMMAND ----------
 
+# MAGIC %pip install -q owlready2
+
+# COMMAND ----------
+
 # MAGIC %run ../member_a/_common
 
 # COMMAND ----------
