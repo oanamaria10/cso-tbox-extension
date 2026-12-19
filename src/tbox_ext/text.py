@@ -27,6 +27,8 @@ improvement improvements enable enables combine combines combined robust context
 advance advances challenge challenges open discuss discusses relate relates survey outline standard
 demonstrate demonstrates achieve achieves effective efficient large small high low good better best
 important key main general specific able allow allows provide provides including include includes
+introduce introduces introduced across propose proposes novel new address addresses addressed
+consider considers considered obtain obtains obtained achieve achieved leverage leverages
 """.split())
 
 INNER_OK = frozenset({"of"})
@@ -37,7 +39,7 @@ _URL = re.compile(r"https?://\S+")
 _NON_WORD = re.compile(r"[^a-z0-9\- ]+")
 _SPACES = re.compile(r"\s+")
 _SENT_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
-_TOKEN = re.compile(r"[a-z][a-z0-9\-]*[a-z0-9]|[a-z]")
+_TOKEN = re.compile(r"[a-z0-9][a-z0-9\-]*[a-z0-9]|[a-z]")   # pastreaza "3d", "5g", "2d-3d"
 
 
 def clean_abstract(text: str | None) -> str:

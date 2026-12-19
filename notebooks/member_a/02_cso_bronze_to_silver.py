@@ -38,8 +38,8 @@ edges = (t.filter(F.col("p_local").isin(used))
 
 labels = (t.filter(F.col("p_local") == "label").filter(F.col("s_uri").contains("/topics/"))
           .select(F.expr("url_decode(regexp_extract(s_uri, '([^/]+)$', 1))").alias("topic_id"),
-                  # '"machine learning"@en' -> 'machine learning' (verificati pe un rand real din dump)
-                  F.trim(F.regexp_replace(F.regexp_replace(F.col("o"), r"@[a-z]{2}$", ""), r'^"|"$', ""))
+                  # rand real din dump: "zoogeography"@en .  -> zoogeography (fara ghilimele, tag de limba, ' .')
+                  F.trim(F.regexp_extract(F.col("o"), r'^"?(.*?)"?(@[A-Za-z][A-Za-z-]*)?(\^\^\S+)?\s*\.?\s*$', 1))
                   .alias("label"))
           .dropDuplicates(["topic_id"]))
 

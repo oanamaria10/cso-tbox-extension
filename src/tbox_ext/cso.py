@@ -12,6 +12,8 @@ Semantica relatiilor folosite:
 """
 from __future__ import annotations
 
+import re
+
 import csv
 import io
 import random
@@ -32,6 +34,15 @@ def _strip(uri: str) -> str:
     if u.startswith("<") and u.endswith(">"):
         u = u[1:-1]
     return u
+
+
+_LITERAL = re.compile(r'^"?(.*?)"?(@[A-Za-z][A-Za-z\-]*)?(\^\^\S+)?\s*\.?\s*$', re.S)
+
+
+def clean_literal(o: str) -> str:
+    """'"3d video"@en .' -> '3d video'. Dump-ul CSV CSO are eticheta cu tag de limba si ' .' la final."""
+    m = _LITERAL.match(o.strip())
+    return (m.group(1) if m else o).strip().strip('"').strip()
 
 
 def local_name(uri: str) -> str:
@@ -78,7 +89,7 @@ class Taxonomy:
         tx = cls()
         for s, p, o in triples:
             if p == "label" and is_topic(s):
-                tx.labels[topic_id(s)] = o.strip().strip('"')
+                tx.labels[topic_id(s)] = clean_literal(o)
                 continue
             if p not in rel_ok or not (is_topic(s) and is_topic(o)):
                 continue

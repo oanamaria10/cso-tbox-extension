@@ -14,6 +14,10 @@
 
 # COMMAND ----------
 
+# MAGIC %pip install -q -r ../../requirements.txt
+
+# COMMAND ----------
+
 # MAGIC %run ./_common
 
 # COMMAND ----------

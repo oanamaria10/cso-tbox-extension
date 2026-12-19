@@ -7,6 +7,10 @@
 
 # COMMAND ----------
 
+# MAGIC %pip install -q -r ../../requirements.txt
+
+# COMMAND ----------
+
 # MAGIC %run ../member_a/_common
 
 # COMMAND ----------
