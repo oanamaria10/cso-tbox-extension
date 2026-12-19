@@ -73,5 +73,22 @@
     "rerank_temperature": 0.0,
     "rerank_parallel_requests": 4,
     "max_reanchor_iterations": 2
+  },
+
+  "member_b": {
+    "_comment": "Sectiunea Membrului B. Doar B o modifica.",
+    "holdout": {"fraction": 0.2, "seed": 42, "min_depth": 2, "version": "v1"},
+    "owl": {"synonyms": "alt_label", "output_path": "/Volumes/workspace/gold/artifacts/cso_tbox80.owl", "reasoner": "auto"},
+    "validator": {
+      "min_parent_depth": 2, "specificity_margin": 0.03,
+      "min_evidence_papers": 3, "min_evidence_share": 0.6,
+      "branch_max_depth": 3, "branch_min_size": 30, "branch_max_overlap": 0,
+      "rules": ["R1", "R2", "R4", "R3"],
+      "_category_map_comment": "categorie arXiv -> ramura CSO (ipoteza explicita, de verificat pe CSO real); null = prea generala, ignorata",
+      "category_map": {"cs.CV": "computer_vision", "cs.CL": "natural_language_processing",
+                       "cs.IR": "information_retrieval", "cs.DB": "databases", "cs.DC": "distributed_systems",
+                       "cs.SE": "software_engineering", "cs.AI": null, "cs.LG": null}
+    },
+    "evaluation": {"manual_eval_n": 50, "manual_eval_seed": 2026, "tau": null}
   }
 }

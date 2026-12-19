@@ -17,7 +17,7 @@
       },
       "validate_notebook": {
         "type": "string",
-        "defaultValue": "member_b/11_validate_STUB"
+        "defaultValue": "member_b/11_validate"
       }
     },
     "variables": {
