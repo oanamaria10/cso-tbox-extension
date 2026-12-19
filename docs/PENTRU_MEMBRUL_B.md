@@ -66,6 +66,13 @@ Câte reguli faci și cum le combini e decizia ta. Ce contează e să poți expl
 
 **Unelte:** `owlready2` (are HermiT inclus; cere Java) sau `z3-solver` pentru verificări de tip „se contrazic regulile?”. Ambele sunt explicate în cursurile 4, 5 și 8.
 
+**Important: în Databricks lucrăm pe Serverless, nu pe cluster.** Contul Azure for Students nu are voie la mașini proprii în Germany West Central, singura zonă permisă unde există Databricks. În notebook alegi sus **Serverless** în loc de un cluster.
+
+- Prima celulă din notebook-ul tău: `%pip install z3-solver owlready2`.
+- **Z3** merge pe Serverless. Testează-l întâi într-un notebook mic.
+- **HermiT** (din owlready2) pornește Java, iar pe Serverless s-ar putea să nu fie permis. Testează devreme. Dacă nu merge, faci verificările cu **Z3 + reguli în Python**, ceea ce ajunge pentru proiect. Scrie alegerea în `DECISIONS.md`.
+- Pe Serverless nu merg `sparkContext`, `.cache()` și căile locale de tip `/local_disk0`. Pentru fișiere temporare folosește un Volume: `/Volumes/tbox_ext/bronze/raw/...`.
+
 **E gata când:**
 - notebook-ul primește `run_id` și `iteration`;
 - scrie în `gold.validation_results`;
@@ -108,7 +115,7 @@ Tu scrii **metoda simbolică** și **experimentul + rezultatele**. Restul e împ
 ## Cum lucrezi fără să aștepți după Oana
 
 - **Local:** rulezi `python sample_data/make_sample.py` și `python tests/run_tests.py`. Apoi, din `src/tbox_ext/pipeline.py`, poți genera rânduri de propuneri pe date de test și îți testezi verificatorul pe ele (vezi cum le folosește testul `test_end_to_end_local`).
-- **Free Edition:** după ce Oana rulează notebook-urile acolo, ai tabele reale pe care să lucrezi.
+- **Azure Databricks (Serverless):** după ce Oana rulează notebook-urile `01` și `02`, ai tabele reale în `tbox_ext`. Oana te adaugă în workspace și îți dă drepturi pe catalog.
 - **Schema tabelelor:** e în `contracts/` (SQL + JSON Schema) și în `src/tbox_ext/interface.py`. Funcția `validation_row(...)` îți verifică rândurile înainte să le scrii.
 
 ## Reguli între noi
