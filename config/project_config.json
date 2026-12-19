@@ -7,8 +7,8 @@
 
   "storage": {
     "_comment": "Azure: abfss://... . Free Edition: un Volume, ex. /Volumes/workspace/bronze/raw/arxiv/ (fisierele urcate din UI, intr-un subfolder yyyy-MM-dd).",
-    "arxiv_bronze_path": "abfss://bronze@<numele-contului-adls>.dfs.core.windows.net/arxiv/",
-    "cso_bronze_path": "abfss://bronze@<numele-contului-adls>.dfs.core.windows.net/cso/"
+    "arxiv_bronze_path": "abfss://bronze@rgtboxddeproject.dfs.core.windows.net/arxiv/",
+    "cso_bronze_path": "abfss://bronze@rgtboxddeproject.dfs.core.windows.net/cso/"
   },
 
   "arxiv": {
