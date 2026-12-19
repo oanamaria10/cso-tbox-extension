@@ -1,9 +1,4 @@
 # Databricks notebook source
-# MAGIC %md
-# MAGIC # 10 · Holdout oficial + CSO în OWL (Membrul B)
-# MAGIC **Intrare:** `silver.cso_topics`, `silver.cso_edges`. **Ieșire:** `gold.holdout` (20% frunze ascunse, reproductibil),
-# MAGIC fișierul OWL al TBox-80 și un raport de consistență (reasoner).
-# MAGIC După ce rulează acest notebook, Membrul A rulează din nou 03, 04 și 05: `load_tbox()` folosește automat `gold.holdout`.
 
 # COMMAND ----------
 
@@ -20,7 +15,7 @@ from tbox_ext.owl_export import build_ontology, save_owl, find_unsatisfiable, st
 MB = CFG["member_b"]
 H = MB["holdout"]
 
-# taxonomia COMPLETA direct din silver (nu prin load_tbox, ca sa nu depindem de un holdout vechi)
+
 topics = [(r.topic_id, r.label) for r in spark.table(f"{SILVER}.cso_topics").select("topic_id", "label").collect()]
 edges = [(r.src, r.rel, r.dst) for r in spark.table(f"{SILVER}.cso_edges").collect()]
 full = Taxonomy.from_edges(topics, edges)
@@ -30,7 +25,7 @@ print("CSO complet:", len(full.labels), "noțiuni;", structural_report(full))
 
 removed, rows = make_holdout(full, fraction=H["fraction"], seed=H["seed"], min_depth=H["min_depth"], version=H["version"])
 problems = verify_holdout(full, removed, rows, H["fraction"], H["min_depth"])
-assert not problems, problems[:10]                      # nu scriem un holdout cu scurgeri
+assert not problems, problems[:10]
 print(f"holdout: {len(rows)} noțiuni (+ sinonime = {len(removed)} noduri scoase); versiune {H['version']}")
 
 schema = T.StructType([T.StructField("topic_id", T.StringType(), False), T.StructField("label", T.StringType(), False),
@@ -40,12 +35,6 @@ schema = T.StructType([T.StructField("topic_id", T.StringType(), False), T.Struc
 (spark.createDataFrame([(r["topic_id"], r["label"], r["depth"], r["gold_parents"], r["holdout_version"]) for r in rows], schema)
  .write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable(f"{GOLD}.holdout"))
 display(spark.table(f"{GOLD}.holdout").groupBy("depth").count().orderBy("depth"))
-
-# COMMAND ----------
-
-# MAGIC %md
-# MAGIC ## OWL + reasoner pe TBox-80 (fără cele 20%)
-# MAGIC Sinonimele sunt `altLabel` (D12), nu clase echivalente. Disjuncțiile se extrag DOAR din TBox-80.
 
 # COMMAND ----------
 
@@ -65,7 +54,7 @@ try:
 except Exception as e:
     print("Nu am putut salva OWL-ul (verifică calea / Volume-ul):", type(e).__name__, e)
 
-# fiecare noțiune ascunsă are cel puțin un părinte rămas
+
 miss = [r["topic_id"] for r in rows if not any(p in tbox80.labels for p in r["gold_parents"])]
 assert not miss, miss[:10]
 log_mlflow({"holdout_seed": H["seed"], "holdout_fraction": H["fraction"], "reasoner": report["backend"]},

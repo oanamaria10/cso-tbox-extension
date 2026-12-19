@@ -1,16 +1,3 @@
-"""Holdout-ul OFICIAL (Membrul B): 20% din noțiunile CSO ascunse, ca sa putem masura ancorarea.
-
-Inlocuieste `cso.holdout_stub` (provizoriu, scris de Membrul A). Iesirea are exact schema
-`gold.holdout`: topic_id, label, depth, gold_parents, holdout_version.
-
-Reguli (toate verificate in `verify_holdout`):
-  * se aleg doar FRUNZE (fara copii) cu adancime >= min_depth: scoaterea unei frunze nu rupe arborele;
-  * alegerea e reproductibila (seed) si stratificata pe adancime (metoda celui mai mare rest, deci
-    numarul total este exact round(fraction * |candidati|), nu "aproximativ");
-  * o noțiune se scoate IMPREUNA cu sinonimele ei (relatedEquivalent / preferentialEquivalent),
-    altfel sistemul ar "vedea" conceptul sub alt nume (scurgere de informatie, D6);
-  * fiecare noțiune ascunsa pastreaza cel putin un parinte in TBox-80, altfel nu se poate evalua.
-"""
 from __future__ import annotations
 
 import random
@@ -22,14 +9,12 @@ HOLDOUT_COLUMNS = ("topic_id", "label", "depth", "gold_parents", "holdout_versio
 
 
 def _class_representative(tx: Taxonomy, t: str) -> str:
-    """Un singur reprezentant per clasa de sinonime (forma preferata, altfel id-ul minim)."""
     cls = tx.equivalence_class(t)
-    pref = [x for x in cls if x not in tx.preferred]       # `preferred[a]=b`: a e varianta, b e forma preferata
+    pref = [x for x in cls if x not in tx.preferred]
     return min(pref or cls)
 
 
 def eligible_representatives(tx: Taxonomy, min_depth: int) -> dict[str, int]:
-    """reprezentant -> adancime, pentru clasele de sinonime eligibile pentru holdout."""
     depth = tx.depths()
     seen: set[str] = set()
     out: dict[str, int] = {}
@@ -38,7 +23,7 @@ def eligible_representatives(tx: Taxonomy, min_depth: int) -> dict[str, int]:
             continue
         cls = tx.equivalence_class(t)
         seen |= cls
-        if any(tx.children.get(x) for x in cls):           # un membru cu copii: nu e frunza
+        if any(tx.children.get(x) for x in cls):
             continue
         rep = _class_representative(tx, t)
         d = min(depth[x] for x in cls)
@@ -48,7 +33,6 @@ def eligible_representatives(tx: Taxonomy, min_depth: int) -> dict[str, int]:
 
 
 def _allocate(sizes: dict[int, int], fraction: float) -> dict[int, int]:
-    """Numarul de alese per strat: metoda celui mai mare rest, suma = round(fraction * total)."""
     total = sum(sizes.values())
     target = round(total * fraction)
     quota = {d: n * fraction for d, n in sizes.items()}
@@ -63,7 +47,6 @@ def _allocate(sizes: dict[int, int], fraction: float) -> dict[int, int]:
 
 def make_holdout(tx: Taxonomy, fraction: float = 0.2, seed: int = 42, min_depth: int = 2,
                  version: str | None = None) -> tuple[set[str], list[dict]]:
-    """Intoarce (noduri_scoase, randuri gold.holdout). `noduri_scoase` include sinonimele."""
     if not 0 < fraction < 1:
         raise ValueError("fraction trebuie sa fie in (0, 1)")
     version = version or f"v1-seed{seed}-f{fraction:g}-d{min_depth}"
@@ -86,7 +69,7 @@ def make_holdout(tx: Taxonomy, fraction: float = 0.2, seed: int = 42, min_depth:
     for r in sorted(chosen):
         cls = tx.equivalence_class(r)
         gp = sorted({p for x in cls for p in tx.parents.get(x, ())} - removed)
-        if not gp:                                            # nu ar trebui sa se intample (verificat in verify_holdout)
+        if not gp:
             removed -= cls
             continue
         rows.append({"topic_id": r, "label": tx.labels[r], "depth": int(depth[r]),
@@ -95,7 +78,6 @@ def make_holdout(tx: Taxonomy, fraction: float = 0.2, seed: int = 42, min_depth:
 
 
 def verify_holdout(tx: Taxonomy, removed: set[str], rows: list[dict], fraction: float, min_depth: int) -> list[str]:
-    """Lista de probleme (goala = ok). Rulata inainte de a scrie gold.holdout."""
     problems: list[str] = []
     tb80 = tx.without(removed)
     for r in rows:

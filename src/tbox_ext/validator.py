@@ -1,21 +1,3 @@
-"""Validatorul simbolic REAL (Membrul B). Inlocuieste `validator_stub.validate_stub`, aceeasi interfata:
-intra randuri `silver.anchoring_candidates` (rank=1), ies randuri `gold.validation_results`.
-
-Un reasoner singur accepta aproape tot (Cursul 8: t ⊑ C* cu t nou e conservativ), deci verificarea
-conteaza doar prin axiome care POT fi incalcate. Regulile, in ordinea aplicarii (prima incalcata decide):
-
-  R0 unknown_parent       parintele nu exista in TBox-80                            -> rejected   [HARD]
-  R1 duplicate            eticheta/sinonim/varianta ortografica/acronim exista deja -> duplicate_of
-  R2 too_generic          parintele e radacina sau pe primul nivel                  -> rejected
-  R4 disjoint_branches    parintele e intr-o ramura disjuncta de ramura dovezii     -> rejected   [HARD]
-                          (dovada = categoria arXiv dominanta a articolelor-sursa)
-  R3 not_most_specific    un descendent al parintelui, printre optiunile B1, se
-                          potriveste la fel de bine                                 -> rejected
-
-[HARD] = contradictie logica (clasa nesatisfiabila); R2/R3 sunt reguli de calitate a ontologiei.
-`consistent(...)` foloseste doar regulile HARD (rata de consistenta din evaluare).
-Numerotarea R4 inaintea R3 e doar istorica (R3 e cea mai slaba si se aplica ultima).
-"""
 from __future__ import annotations
 
 import re
@@ -31,8 +13,7 @@ from .text import normalize_term
 
 HARD_AXIOMS = ("R0_unknown_parent", "R4_disjoint_branches")
 
-# Maparea categorie arXiv -> ramura CSO e o ipoteza explicita (se poate schimba din config).
-# cs.AI si cs.LG sunt prea generale ca sa dea o dovada de ramura -> None (ignorate).
+
 DEFAULT_CATEGORY_MAP: dict[str, str | None] = {
     "cs.CV": "computer_vision", "cs.CL": "natural_language_processing",
     "cs.IR": "information_retrieval", "cs.DB": "databases", "cs.DC": "distributed_systems",
@@ -42,13 +23,13 @@ DEFAULT_CATEGORY_MAP: dict[str, str | None] = {
 
 @dataclass
 class ValidatorConfig:
-    min_parent_depth: int = 2          # R2: parintele trebuie sa fie la adancime >= 2
-    specificity_margin: float = 0.03   # R3: un descendent cu scor >= scor(parinte) - margin il bate
-    min_evidence_papers: int = 3       # R4: cate articole-sursa minim
-    min_evidence_share: float = 0.6    # R4: ponderea categoriei dominante
+    min_parent_depth: int = 2
+    specificity_margin: float = 0.03
+    min_evidence_papers: int = 3
+    min_evidence_share: float = 0.6
     branch_max_depth: int = 3
     branch_min_size: int = 30
-    branch_max_overlap: int = 0        # 0 = nicio clasa comuna (disjunctie stricta)
+    branch_max_overlap: int = 0
     rules: tuple[str, ...] = ("R1", "R2", "R4", "R3")
     category_map: dict = field(default_factory=lambda: dict(DEFAULT_CATEGORY_MAP))
 
@@ -78,11 +59,11 @@ class SymbolicValidator:
             a = _acronym(lab)
             if len(a) >= 3:
                 acr[a].add(t)
-        self.acronyms = {a: next(iter(ts)) for a, ts in acr.items() if len(ts) == 1}   # doar cele neambigue
-        # categorii cu o ramura care nu exista in TBox-80 sunt ignorate (nu inventam dovezi)
+        self.acronyms = {a: next(iter(ts)) for a, ts in acr.items() if len(ts) == 1}
+
         self.cat_map = {c: t for c, t in self.cfg.category_map.items() if t is None or t in tbox80.labels}
 
-    # ------------------------------------------------------------ reguli individuale
+
     def duplicate_of(self, label: str) -> tuple[str, str] | None:
         n = normalize_term(label)
         if n in self.index:
@@ -101,7 +82,6 @@ class SymbolicValidator:
                               self.cfg.min_evidence_papers, self.cfg.min_evidence_share)
 
     def hard_violation(self, parent: str, sources: list[str] | None) -> dict | None:
-        """R0 / R4: contradictii logice. Intoarce {'axiom','explanation','branch'} sau None."""
         if parent not in self.tx.labels:
             return {"axiom": "R0_unknown_parent", "explanation": f"parent '{parent}' is not in the ontology",
                     "branch": None}
@@ -121,13 +101,10 @@ class SymbolicValidator:
                                 "are disjoint in the ontology")}
 
     def consistent(self, parent: str | None, sources: list[str] | None) -> bool:
-        """Adaugarea (candidat ⊑ parent) lasa ontologia fara contradictii HARD?"""
         return parent is None or self.hard_violation(parent, sources) is None
 
-    # ------------------------------------------------------------ validare
+
     def validate(self, rows: Iterable[dict], b1_rows: Iterable[dict] = ()) -> list[dict]:
-        """`rows`: propuneri (method B2/B4, rank=1). `b1_rows`: optiunile B1 ale acelorasi candidati
-        (pentru R3 si pentru a lista parintii interzisi din aceeasi ramura)."""
         options: dict[str, dict[str, float]] = defaultdict(dict)
         for r in b1_rows:
             if r["method"] == "B1" and r["parent_id"] is not None and r["score"] is not None:
@@ -178,8 +155,6 @@ class SymbolicValidator:
 
 
 def audit_on_gold(validator: SymbolicValidator, b1_rows: list[dict], gold: dict[str, list[str]]) -> dict:
-    """Cat de des respinge validatorul parintele CORECT (gold)? E masura de 'solidete' a regulilor:
-    o regula care respinge parinti corecti strica sistemul. Folosita la calibrarea pragurilor."""
     first: dict[str, dict] = {}
     for r in b1_rows:
         if r["method"] == "B1" and r["rank"] == 1 and r["candidate_id"] in gold:
@@ -199,7 +174,6 @@ def audit_on_gold(validator: SymbolicValidator, b1_rows: list[dict], gold: dict[
 
 
 def validator_from_config(tbox80: Taxonomy, paper_primary: dict[str, str], member_b_cfg: dict) -> SymbolicValidator:
-    """Construieste validatorul din sectiunea `member_b.validator` a config-ului (cheile `_comment` se ignora)."""
     vc = {k: v for k, v in member_b_cfg["validator"].items() if not k.startswith("_")}
     cat_map = vc.pop("category_map", DEFAULT_CATEGORY_MAP)
     vc["rules"] = tuple(vc.get("rules", ("R1", "R2", "R4", "R3")))

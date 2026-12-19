@@ -40,9 +40,9 @@ src/tbox_ext/                   logica in Python pur, testabila local
   reanchor.py     B4: bucla inchisa
   interface.py    schemele tabelelor-interfata + validarea randurilor
   pipeline.py     tot fluxul A intr-un singur proces (pentru teste/depanare)
-  validator_stub.py  validator SURROGAT pana livreaza B validatorul OWL
+  validator.py    validatorul simbolic (Membrul B)
 notebooks/member_a/             00–06: notebook-urile tale (format sursa Databricks)
-notebooks/member_b/             surogatul de validare + ce are de facut colegul
+notebooks/member_b/             10 holdout + OWL, 11 validare, 12 evaluare (Membrul B)
 adf/                            linked services, datasets, pipelines (JSON pentru ADF Git)
 sample_data/                    date SINTETICE minuscule, doar pentru teste
 tests/run_tests.py              teste locale (fara Azure)
@@ -171,8 +171,8 @@ Free Edition nu e pentru rularea finala: nu are ADF si are limite de calcul si d
 ## Ce ii dai Membrului B si ce primesti
 
 Vezi `contracts/` si `notebooks/member_b/README_MEMBER_B.md`. Pe scurt: tu scrii
-`silver.anchoring_candidates`, B scrie `gold.validation_results` si `gold.holdout`. Pana sunt gata
-piesele lui B, codul tau foloseste `silver.holdout_stub` si `11_validate_STUB`, cu aceleasi scheme.
+`silver.anchoring_candidates`, B scrie `gold.validation_results` si `gold.holdout`. Pana
+rulezi `10_holdout_and_owl`, codul tau foloseste `silver.holdout_stub`, cu aceeasi schema.
 
 ## Securitate si reproductibilitate
 
