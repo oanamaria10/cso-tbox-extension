@@ -45,6 +45,7 @@ if out:
     spark.createDataFrame(out, schema).write.format("delta").mode("append").saveAsTable(T_VALID)
 
 from collections import Counter
+print("Z3 activ:", validator.z3_active, validator.z3_stats)
 print("verdicte:", dict(Counter((v["method"], v["violated_axiom"] or v["verdict"]) for v in out)))
 n_rej = sum(1 for v in out if v["verdict"] == "rejected" and v["method"] == "B4")
 log_mlflow({"iteration": ITER, "rules": CFG["member_b"]["validator"]["rules"]},

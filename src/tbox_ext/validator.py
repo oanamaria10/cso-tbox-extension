@@ -9,6 +9,7 @@ from .branches import (BranchModel, Evidence, build_branch_model, descendants, p
                        unsat_reason)
 from .cso import Taxonomy
 from .interface import validation_row
+from .z3_check import check_anchoring, z3_available
 from .text import normalize_term
 
 HARD_AXIOMS = ("R0_unknown_parent", "R4_disjoint_branches")
@@ -31,6 +32,7 @@ class ValidatorConfig:
     branch_min_size: int = 30
     branch_max_overlap: int = 0
     rules: tuple[str, ...] = ("R1", "R2", "R4", "R3")
+    use_z3: bool = False
     category_map: dict = field(default_factory=lambda: dict(DEFAULT_CATEGORY_MAP))
 
 
@@ -62,6 +64,8 @@ class SymbolicValidator:
         self.acronyms = {a: next(iter(ts)) for a, ts in acr.items() if len(ts) == 1}
 
         self.cat_map = {c: t for c, t in self.cfg.category_map.items() if t is None or t in tbox80.labels}
+        self.z3_active = bool(self.cfg.use_z3 and z3_available())
+        self.z3_stats = {"checked": 0, "agree": 0, "disagree": 0}
 
 
     def duplicate_of(self, label: str) -> tuple[str, str] | None:
@@ -89,6 +93,15 @@ class SymbolicValidator:
         if ev is None:
             return None
         bad = unsat_reason(self.model, parent, ev.topic)
+        z3_note = ""
+        if self.z3_active:
+            res = check_anchoring(self.model, parent, ev.topic)
+            self.z3_stats["checked"] += 1
+            self.z3_stats["agree" if (not res.satisfiable) == (bad is not None) else "disagree"] += 1
+            if res.satisfiable:
+                return None
+            bad = res.conflict_pair() or bad
+            z3_note = f"; Z3: UNSAT, unsat core: {', '.join(res.core)}"
         if bad is None:
             return None
         x, z = bad
@@ -98,7 +111,7 @@ class SymbolicValidator:
                 "explanation": (f"parent '{lab[parent]}' is in branch '{lab[x]}', but the candidate appears mostly "
                                 f"in {ev.category} papers ({k}/{ev.n_papers} source papers), related to "
                                 f"'{lab[ev.topic]}' (branch '{lab[z]}'); the branches '{lab[x]}' and '{lab[z]}' "
-                                "are disjoint in the ontology")}
+                                f"are disjoint in the ontology{z3_note}")}
 
     def consistent(self, parent: str | None, sources: list[str] | None) -> bool:
         return parent is None or self.hard_violation(parent, sources) is None
