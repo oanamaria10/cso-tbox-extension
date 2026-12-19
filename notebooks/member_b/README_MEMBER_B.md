@@ -4,9 +4,10 @@ Membrul A a lasat aici doar ce e necesar ca pipeline-ul sa ruleze cap-coada.
 
 | Notebook | Stare | Ce trebuie sa faca |
 |---|---|---|
-| `10_holdout_and_owl.py` | de scris | CSO (`silver.cso_topics`, `silver.cso_edges`) → OWL; holdout oficial 20% → `gold.holdout`; disjunctii extrase din date |
+| `10_holdout_and_owl.py` | scris (neexecutat in Databricks) | CSO (`silver.cso_topics`, `silver.cso_edges`) → OWL; holdout oficial 20% → `gold.holdout`; disjunctii extrase din date |
+| `11_validate.py` | scris, testat local; STUB ramane ca rezerva. Real: `src/tbox_ext/validator.py` |
 | `11_validate_STUB.py` | surogat de la A | De inlocuit cu validatorul real: reasoner (HermiT prin owlready2) + reguli (cicluri, duplicate, parinte cel mai specific) |
-| `12_evaluate.py` | de scris | Hits@1/@5, MRR, Wu-Palmer, rata de consistenta, duplicate, cost; comparatie B0–B4 |
+| `12_evaluate.py` | scris (neexecutat in Databricks); logica in `src/tbox_ext/evaluation.py` | Hits@1/@5, MRR, Wu-Palmer, rata de consistenta, duplicate, cost; comparatie B0–B4 |
 
 ## Ce primesti de la A
 
