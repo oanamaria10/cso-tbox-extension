@@ -1,6 +1,6 @@
-# Pentru tine, Membrul B: ce e gata și ce ai de făcut
+# Pentru Daria (Membrul B): ce e gata și ce ai de făcut
 
-Salut! Aici e tot ce îți trebuie ca să-ți începi partea fără să te uiți prin tot repo-ul. Citește întâi `docs/PLAN_SI_GHID.md` (planul comun), apoi documentul ăsta.
+Salut, Daria! Aici e tot ce îți trebuie ca să-ți începi partea fără să te uiți prin tot repo-ul. Citește întâi `docs/PLAN_SI_GHID.md` (planul comun), apoi documentul ăsta.
 
 ---
 
@@ -124,7 +124,7 @@ Tu scrii **metoda simbolică** și **experimentul + rezultatele**. Restul e împ
 
 Grila permite AI ca asistent, cu condiția să verifici tot ce produce și să poți explica. Dacă vrei să lucrezi cu un asistent (Claude, ChatGPT etc.), dă-i repo-ul și textul de mai jos:
 
-> Lucrez la un proiect de master DDE (Distributed Data Engineering), în echipă de 2. Proiectul extinde automat ontologia CSO (Computer Science Ontology) cu concepte noi din abstracte arXiv, pe Azure Data Factory + Azure Databricks. Colega mea (Membrul A) a făcut partea de date și AI: ingestie, candidați, embeddings, propuneri de părinte cu LLM (metodele B0, B1, B2, B4) și bucla de re-ancorare. Eu sunt Membrul B și fac partea simbolică și evaluarea: (1) CSO → OWL și holdout-ul oficial `gold.holdout`; (2) validatorul real care scrie `gold.validation_results` (accepted / rejected / duplicate_of, cu explanation și forbidden_parents); (3) evaluarea (Hits@k, MRR, Wu-Palmer, acoperire, precizie, consistență, duplicate, cost uman, analiza erorilor). Teoria e din Cursul 8 (ancorare semantică α_k,τ, subsumare, coerență, extensie conservativă, retragerea ancorei din nucleul unsat).
+> Lucrez la un proiect de master DDE (Distributed Data Engineering), în echipă de 2. Proiectul extinde automat ontologia CSO (Computer Science Ontology) cu concepte noi din abstracte arXiv, pe Azure Data Factory + Azure Databricks. Colega mea (Membrul A) a făcut partea de date și AI: ingestie, candidați, embeddings, propuneri de părinte cu LLM (metodele B0, B1, B2, B4) și bucla de re-ancorare. Eu sunt Daria, Membrul B, și fac partea simbolică și evaluarea: (1) CSO → OWL și holdout-ul oficial `gold.holdout`; (2) validatorul real care scrie `gold.validation_results` (accepted / rejected / duplicate_of, cu explanation și forbidden_parents); (3) evaluarea (Hits@k, MRR, Wu-Palmer, acoperire, precizie, consistență, duplicate, cost uman, analiza erorilor). Teoria e din Cursul 8 (ancorare semantică α_k,τ, subsumare, coerență, extensie conservativă, retragerea ancorei din nucleul unsat).
 >
 > Înainte să propui cod, citește: `docs/PLAN_SI_GHID.md`, `docs/PENTRU_MEMBRUL_B.md`, `README.md`, `contracts/`, `src/tbox_ext/interface.py`, `src/tbox_ext/cso.py`, `src/tbox_ext/validator_stub.py`, `notebooks/member_b/` și `notebooks/member_a/_common.py`.
 >

@@ -62,7 +62,7 @@ def parse_triples_csv(text_or_lines: str | Iterable[str]) -> Iterable[tuple[str,
 
 @dataclass
 class Taxonomy:
-    """Ierarhia CSO in memorie. ~14k noduri incap usor pe driver-ul Databricks."""
+    """Ierarhia CSO in memorie. ~15k noduri incap usor pe driver-ul Databricks."""
 
     labels: dict[str, str] = field(default_factory=dict)          # topic_id -> eticheta
     parents: dict[str, set[str]] = field(default_factory=lambda: defaultdict(set))

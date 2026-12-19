@@ -53,6 +53,7 @@ tests/run_tests.py              teste locale (fara Azure)
 | Notebook | Intrare | Iesire | Partea distribuita |
 |---|---|---|---|
 | 00_setup | — | schemele UC + cele 2 tabele-interfata | — |
+| 00b_download_arxiv | API Kaggle (token din Key Vault) | `bronze/arxiv/<data>/` | — (descarcare, pornita de ADF) |
 | 01_arxiv_bronze_to_silver | `bronze/arxiv/*.json` | `silver.papers` (partitionat pe an), `silver.dq_papers` | citire, filtrare, curatare, deduplicare |
 | 02_cso_bronze_to_silver | `bronze/cso/*.csv` | `silver.cso_topics`, `silver.cso_edges`, `silver.holdout_stub` | citirea triplelor |
 | 03_extract_candidates | `silver.papers` | `silver.term_doc_freq`, `silver.candidates` | n-grame + groupBy, contexte cu broadcast |
@@ -90,8 +91,9 @@ Din portal (mai simplu decat din CLI):
 1. **Azure Databricks**, tier *Premium* (necesar pentru Unity Catalog). Creati un **Access Connector for Azure Databricks**
    si dati-i rolul *Storage Blob Data Contributor* pe contul ADLS. In Catalog Explorer: *storage credential* + *external location*
    pentru `abfss://bronze@<cont>.dfs.core.windows.net/`.
-2. **Azure Data Factory**. Dati identitatii ADF rolurile: *Storage Blob Data Contributor* (ADLS),
-   *Contributor* (workspace-ul Databricks), *Key Vault Secrets User* (Key Vault).
+2. **Azure Data Factory**. Dati identitatii ADF rolurile: *Storage Blob Data Contributor* (ADLS) si
+   *Contributor* (workspace-ul Databricks). ADF nu citeste direct din Key Vault: secretele le citesc notebook-urile
+   prin secret scope (aplicatia *AzureDatabricks* primeste *Key Vault Secrets User* pe Key Vault).
 3. **Azure OpenAI** (prin Azure AI Foundry): doua deployment-uri — un model de embeddings (ex. `text-embedding-3-small`)
    si un model de chat mic si ieftin. Numele deployment-urilor le treceti in `config/project_config.json`
    (`embeddings.deployment`, `anchoring.rerank_deployment`). Daca modelul de chat nu accepta `temperature`,
@@ -100,7 +102,7 @@ Din portal (mai simplu decat din CLI):
    ```bash
    az keyvault secret set --vault-name <kv> -n aoai-endpoint --value "https://<resursa>.openai.azure.com/"
    az keyvault secret set --vault-name <kv> -n aoai-key --value "<cheia>"
-   az keyvault secret set --vault-name <kv> -n kaggle-api-key --value "<cheia-kaggle>"   # doar daca folositi API-ul Kaggle
+   az keyvault secret set --vault-name <kv> -n kaggle-api-key --value "<tokenul KGAT_... de la Kaggle>"
    ```
    In Databricks creati secret scope-ul `kv-tbox` legat de Key Vault (pagina `https://<workspace>#secrets/createScope`).
 5. **Cluster**: single node, runtime LTS, *auto-termination 20 min*. Librarii de cluster din PyPI: `openai` (1.x) si `azure-identity`.
@@ -121,10 +123,9 @@ Din portal (mai simplu decat din CLI):
 
 - **CSO**: de pe pagina de descarcari CSO copiati calea fisierului CSV in parametrul `cso_relative_url` al `pl_01_ingest`.
   Verificati formatul (triple `"<s>","<p>","<o>"`); parserul accepta si URI-uri fara `<>`.
-- **arXiv** (metadate Kaggle, CC0, cativa GB): fie API-ul Kaggle direct din ADF (`arxiv_source = kaggle`),
-  fie descarcati arhiva si urcati JSON-ul cu `azcopy` in `landing/arxiv/` (`arxiv_source = landing`).
-  API-ul Kaggle raspunde cu o redirectionare catre un URL semnat; testati o data ca ADF o urmeaza.
-  Daca nu, folositi varianta `landing`.
+- **arXiv** (metadate Kaggle, CC0, cativa GB): `pl_01_ingest` porneste notebook-ul `00b_download_arxiv`
+  (`arxiv_source = kaggle`), care descarca arhiva cu tokenul Kaggle din Key Vault (`Authorization: Bearer`)
+  si o pune in `bronze/arxiv/<data>/`. Alternativ, JSON-ul urcat in `landing/arxiv/` (`arxiv_source = landing`).
 - Fiecare ingestie scrie intr-un folder `yyyy-MM-dd` (data rularii ADF), iar notebook-urile 01/02 citesc doar acel
   snapshot (parametrul `snapshot`; gol = cel mai recent). Asa nu se amesteca versiuni diferite ale datelor.
 - Pentru dezvoltare, restrangeti in config anii (ex. 2023–2024) si categoriile: rulari rapide si ieftine.

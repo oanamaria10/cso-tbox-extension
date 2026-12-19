@@ -15,7 +15,9 @@
     "categories": ["cs.AI", "cs.CL", "cs.LG", "cs.IR", "cs.CV", "cs.DB", "cs.DC", "cs.SE"],
     "year_from": 2015,
     "year_to": 2026,
-    "min_abstract_chars": 200
+    "min_abstract_chars": 200,
+    "kaggle_dataset": "Cornell-University/arxiv",
+    "kaggle_secret": "kaggle-api-key"
   },
 
   "cso": {

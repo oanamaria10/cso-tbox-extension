@@ -1,0 +1,889 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "factoryName": {
+      "type": "string",
+      "metadata": "Numele Data Factory-ului tau (exact cum e in portal)"
+    }
+  },
+  "variables": {
+    "factoryId": "[concat('Microsoft.DataFactory/factories/', parameters('factoryName'))]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.DataFactory/factories/linkedservices",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/ls_adls')]",
+      "dependsOn": [],
+      "properties": {
+        "type": "AzureBlobFS",
+        "description": "ADLS Gen2. Autentificare cu identitatea gestionata a ADF (rol Storage Blob Data Contributor).",
+        "typeProperties": {
+          "url": "https://rgtboxddeproject.dfs.core.windows.net/"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/linkedservices",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/ls_databricks')]",
+      "dependsOn": [],
+      "properties": {
+        "type": "AzureDatabricks",
+        "description": "Autentificare MSI: identitatea ADF trebuie sa fie Contributor pe workspace-ul Databricks.",
+        "typeProperties": {
+          "domain": "https://<adb-xxxx>.azuredatabricks.net",
+          "authentication": "MSI",
+          "workspaceResourceId": "/subscriptions/<sub-id>/resourceGroups/<rg>/providers/Microsoft.Databricks/workspaces/<workspace>",
+          "existingClusterId": "<cluster-id>"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/linkedservices",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/ls_http_cso')]",
+      "dependsOn": [],
+      "properties": {
+        "type": "HttpServer",
+        "typeProperties": {
+          "url": "https://cso.kmi.open.ac.uk/",
+          "authenticationType": "Anonymous",
+          "enableServerCertificateValidation": true
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/datasets",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/ds_adls_bronze_folder')]",
+      "dependsOn": [
+        "[concat(variables('factoryId'), '/linkedservices/ls_adls')]"
+      ],
+      "properties": {
+        "linkedServiceName": {
+          "referenceName": "ls_adls",
+          "type": "LinkedServiceReference"
+        },
+        "type": "Binary",
+        "parameters": {
+          "folder": {
+            "type": "string"
+          }
+        },
+        "typeProperties": {
+          "location": {
+            "type": "AzureBlobFSLocation",
+            "fileSystem": "bronze",
+            "folderPath": {
+              "value": "@dataset().folder",
+              "type": "Expression"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/datasets",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/ds_adls_landing_arxiv')]",
+      "dependsOn": [
+        "[concat(variables('factoryId'), '/linkedservices/ls_adls')]"
+      ],
+      "properties": {
+        "linkedServiceName": {
+          "referenceName": "ls_adls",
+          "type": "LinkedServiceReference"
+        },
+        "type": "Binary",
+        "description": "Varianta B: fisierul arXiv urcat manual (azcopy) in containerul landing.",
+        "typeProperties": {
+          "location": {
+            "type": "AzureBlobFSLocation",
+            "fileSystem": "landing",
+            "folderPath": "arxiv"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/datasets",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/ds_http_cso_file')]",
+      "dependsOn": [
+        "[concat(variables('factoryId'), '/linkedservices/ls_http_cso')]"
+      ],
+      "properties": {
+        "linkedServiceName": {
+          "referenceName": "ls_http_cso",
+          "type": "LinkedServiceReference"
+        },
+        "type": "Binary",
+        "parameters": {
+          "relativeUrl": {
+            "type": "string"
+          }
+        },
+        "typeProperties": {
+          "location": {
+            "type": "HttpServerLocation",
+            "relativeUrl": {
+              "value": "@dataset().relativeUrl",
+              "type": "Expression"
+            }
+          },
+          "compression": {
+            "type": "ZipDeflate"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/pipelines",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/pl_00_download_only')]",
+      "dependsOn": [
+        "[concat(variables('factoryId'), '/datasets/ds_http_cso_file')]",
+        "[concat(variables('factoryId'), '/datasets/ds_adls_bronze_folder')]"
+      ],
+      "properties": {
+        "description": "Doar descarcarea ontologiei CSO in bronze (Copy HTTP). Nu are nevoie de Databricks. arXiv se descarca din pl_01_ingest, cu notebook-ul 00b.",
+        "parameters": {
+          "cso_relative_url": {
+            "type": "string",
+            "defaultValue": "download/version-3.5/CSO.3.5.csv.zip"
+          }
+        },
+        "activities": [
+          {
+            "name": "Copy_CSO_to_bronze",
+            "type": "Copy",
+            "dependsOn": [],
+            "policy": {
+              "timeout": "0.06:00:00",
+              "retry": 2,
+              "retryIntervalInSeconds": 300
+            },
+            "inputs": [
+              {
+                "referenceName": "ds_http_cso_file",
+                "type": "DatasetReference",
+                "parameters": {
+                  "relativeUrl": {
+                    "value": "@pipeline().parameters.cso_relative_url",
+                    "type": "Expression"
+                  }
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "referenceName": "ds_adls_bronze_folder",
+                "type": "DatasetReference",
+                "parameters": {
+                  "folder": {
+                    "value": "@concat('cso/', formatDateTime(pipeline().TriggerTime, 'yyyy-MM-dd'))",
+                    "type": "Expression"
+                  }
+                }
+              }
+            ],
+            "typeProperties": {
+              "source": {
+                "type": "BinarySource",
+                "storeSettings": {
+                  "type": "HttpReadSettings",
+                  "requestMethod": "GET"
+                },
+                "formatSettings": {
+                  "type": "BinaryReadSettings",
+                  "compressionProperties": {
+                    "type": "ZipDeflateReadSettings",
+                    "preserveZipFileNameAsFolder": false
+                  }
+                }
+              },
+              "sink": {
+                "type": "BinarySink",
+                "storeSettings": {
+                  "type": "AzureBlobFSWriteSettings"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/pipelines",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/pl_00_master')]",
+      "dependsOn": [
+        "[concat(variables('factoryId'), '/pipelines/pl_01_ingest')]",
+        "[concat(variables('factoryId'), '/pipelines/pl_02_experiment')]"
+      ],
+      "properties": {
+        "description": "Ruleaza totul: ingestie, apoi experimentul.",
+        "parameters": {
+          "run_id": {
+            "type": "string",
+            "defaultValue": "dev-001"
+          },
+          "repo_path": {
+            "type": "string",
+            "defaultValue": "/Workspace/Users/<email>/cso-tbox-extension/notebooks/"
+          }
+        },
+        "activities": [
+          {
+            "name": "Run_ingest",
+            "type": "ExecutePipeline",
+            "typeProperties": {
+              "pipeline": {
+                "referenceName": "pl_01_ingest",
+                "type": "PipelineReference"
+              },
+              "waitOnCompletion": true,
+              "parameters": {
+                "run_id": {
+                  "value": "@pipeline().parameters.run_id",
+                  "type": "Expression"
+                },
+                "repo_path": {
+                  "value": "@pipeline().parameters.repo_path",
+                  "type": "Expression"
+                }
+              }
+            }
+          },
+          {
+            "name": "Run_experiment",
+            "type": "ExecutePipeline",
+            "dependsOn": [
+              {
+                "activity": "Run_ingest",
+                "dependencyConditions": [
+                  "Succeeded"
+                ]
+              }
+            ],
+            "typeProperties": {
+              "pipeline": {
+                "referenceName": "pl_02_experiment",
+                "type": "PipelineReference"
+              },
+              "waitOnCompletion": true,
+              "parameters": {
+                "run_id": {
+                  "value": "@pipeline().parameters.run_id",
+                  "type": "Expression"
+                },
+                "repo_path": {
+                  "value": "@pipeline().parameters.repo_path",
+                  "type": "Expression"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/pipelines",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/pl_01_ingest')]",
+      "dependsOn": [
+        "[concat(variables('factoryId'), '/datasets/ds_adls_landing_arxiv')]",
+        "[concat(variables('factoryId'), '/datasets/ds_http_cso_file')]",
+        "[concat(variables('factoryId'), '/linkedservices/ls_databricks')]",
+        "[concat(variables('factoryId'), '/datasets/ds_adls_bronze_folder')]"
+      ],
+      "properties": {
+        "description": "Ingestie: CSO prin HTTP (Copy) in bronze; arXiv fie descarcat de pe Kaggle de notebook-ul 00b (arxiv_source = 'kaggle'), fie copiat din containerul landing (arxiv_source = 'landing'); apoi bronze->silver in Databricks.",
+        "parameters": {
+          "run_id": {
+            "type": "string",
+            "defaultValue": "dev-001"
+          },
+          "repo_path": {
+            "type": "string",
+            "defaultValue": "/Workspace/Users/<email>/cso-tbox-extension/notebooks/"
+          },
+          "cso_relative_url": {
+            "type": "string",
+            "defaultValue": "download/version-3.5/CSO.3.5.csv.zip"
+          },
+          "arxiv_source": {
+            "type": "string",
+            "defaultValue": "kaggle"
+          }
+        },
+        "activities": [
+          {
+            "name": "Copy_CSO_to_bronze",
+            "type": "Copy",
+            "dependsOn": [],
+            "policy": {
+              "timeout": "0.06:00:00",
+              "retry": 2,
+              "retryIntervalInSeconds": 300
+            },
+            "inputs": [
+              {
+                "referenceName": "ds_http_cso_file",
+                "type": "DatasetReference",
+                "parameters": {
+                  "relativeUrl": {
+                    "value": "@pipeline().parameters.cso_relative_url",
+                    "type": "Expression"
+                  }
+                }
+              }
+            ],
+            "outputs": [
+              {
+                "referenceName": "ds_adls_bronze_folder",
+                "type": "DatasetReference",
+                "parameters": {
+                  "folder": {
+                    "value": "@concat('cso/', formatDateTime(pipeline().TriggerTime, 'yyyy-MM-dd'))",
+                    "type": "Expression"
+                  }
+                }
+              }
+            ],
+            "typeProperties": {
+              "source": {
+                "type": "BinarySource",
+                "storeSettings": {
+                  "type": "HttpReadSettings",
+                  "requestMethod": "GET"
+                },
+                "formatSettings": {
+                  "type": "BinaryReadSettings",
+                  "compressionProperties": {
+                    "type": "ZipDeflateReadSettings",
+                    "preserveZipFileNameAsFolder": false
+                  }
+                }
+              },
+              "sink": {
+                "type": "BinarySink",
+                "storeSettings": {
+                  "type": "AzureBlobFSWriteSettings"
+                }
+              }
+            }
+          },
+          {
+            "name": "If_arXiv_source",
+            "type": "IfCondition",
+            "typeProperties": {
+              "expression": {
+                "value": "@equals(pipeline().parameters.arxiv_source, 'kaggle')",
+                "type": "Expression"
+              },
+              "ifTrueActivities": [
+                {
+                  "name": "NB_00b_download_arxiv",
+                  "type": "DatabricksNotebook",
+                  "dependsOn": [],
+                  "policy": {
+                    "timeout": "0.03:00:00",
+                    "retry": 1,
+                    "retryIntervalInSeconds": 300,
+                    "secureOutput": false
+                  },
+                  "linkedServiceName": {
+                    "referenceName": "ls_databricks",
+                    "type": "LinkedServiceReference"
+                  },
+                  "typeProperties": {
+                    "notebookPath": {
+                      "value": "@concat(pipeline().parameters.repo_path, 'member_a/00b_download_arxiv')",
+                      "type": "Expression"
+                    },
+                    "baseParameters": {
+                      "run_id": {
+                        "value": "@pipeline().parameters.run_id",
+                        "type": "Expression"
+                      },
+                      "snapshot": {
+                        "value": "@formatDateTime(pipeline().TriggerTime, 'yyyy-MM-dd')",
+                        "type": "Expression"
+                      }
+                    }
+                  }
+                }
+              ],
+              "ifFalseActivities": [
+                {
+                  "name": "Copy_arXiv_landing_to_bronze",
+                  "type": "Copy",
+                  "dependsOn": [],
+                  "policy": {
+                    "timeout": "0.06:00:00",
+                    "retry": 2,
+                    "retryIntervalInSeconds": 300
+                  },
+                  "inputs": [
+                    {
+                      "referenceName": "ds_adls_landing_arxiv",
+                      "type": "DatasetReference",
+                      "parameters": {}
+                    }
+                  ],
+                  "outputs": [
+                    {
+                      "referenceName": "ds_adls_bronze_folder",
+                      "type": "DatasetReference",
+                      "parameters": {
+                        "folder": {
+                          "value": "@concat('arxiv/', formatDateTime(pipeline().TriggerTime, 'yyyy-MM-dd'))",
+                          "type": "Expression"
+                        }
+                      }
+                    }
+                  ],
+                  "typeProperties": {
+                    "source": {
+                      "type": "BinarySource",
+                      "storeSettings": {
+                        "type": "AzureBlobFSReadSettings",
+                        "recursive": true
+                      }
+                    },
+                    "sink": {
+                      "type": "BinarySink",
+                      "storeSettings": {
+                        "type": "AzureBlobFSWriteSettings"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "NB_01_arxiv_silver",
+            "type": "DatabricksNotebook",
+            "dependsOn": [
+              {
+                "activity": "If_arXiv_source",
+                "dependencyConditions": [
+                  "Succeeded"
+                ]
+              }
+            ],
+            "policy": {
+              "timeout": "0.04:00:00",
+              "retry": 1,
+              "retryIntervalInSeconds": 120,
+              "secureOutput": false
+            },
+            "linkedServiceName": {
+              "referenceName": "ls_databricks",
+              "type": "LinkedServiceReference"
+            },
+            "typeProperties": {
+              "notebookPath": {
+                "value": "@concat(pipeline().parameters.repo_path, 'member_a/01_arxiv_bronze_to_silver')",
+                "type": "Expression"
+              },
+              "baseParameters": {
+                "run_id": {
+                  "value": "@pipeline().parameters.run_id",
+                  "type": "Expression"
+                },
+                "snapshot": {
+                  "value": "@formatDateTime(pipeline().TriggerTime, 'yyyy-MM-dd')",
+                  "type": "Expression"
+                }
+              }
+            }
+          },
+          {
+            "name": "NB_02_cso_silver",
+            "type": "DatabricksNotebook",
+            "dependsOn": [
+              {
+                "activity": "Copy_CSO_to_bronze",
+                "dependencyConditions": [
+                  "Succeeded"
+                ]
+              }
+            ],
+            "policy": {
+              "timeout": "0.04:00:00",
+              "retry": 1,
+              "retryIntervalInSeconds": 120,
+              "secureOutput": false
+            },
+            "linkedServiceName": {
+              "referenceName": "ls_databricks",
+              "type": "LinkedServiceReference"
+            },
+            "typeProperties": {
+              "notebookPath": {
+                "value": "@concat(pipeline().parameters.repo_path, 'member_a/02_cso_bronze_to_silver')",
+                "type": "Expression"
+              },
+              "baseParameters": {
+                "run_id": {
+                  "value": "@pipeline().parameters.run_id",
+                  "type": "Expression"
+                },
+                "snapshot": {
+                  "value": "@formatDateTime(pipeline().TriggerTime, 'yyyy-MM-dd')",
+                  "type": "Expression"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/pipelines",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/pl_02_experiment')]",
+      "dependsOn": [
+        "[concat(variables('factoryId'), '/linkedservices/ls_databricks')]"
+      ],
+      "properties": {
+        "description": "Candidati -> embeddings -> ancorare (B0,B1,B2,B4) -> validare (B) -> bucla Until de re-ancorare -> evaluare (B).",
+        "parameters": {
+          "run_id": {
+            "type": "string",
+            "defaultValue": "dev-001"
+          },
+          "repo_path": {
+            "type": "string",
+            "defaultValue": "/Workspace/Users/<email>/cso-tbox-extension/notebooks/"
+          },
+          "max_iterations": {
+            "type": "int",
+            "defaultValue": 2
+          },
+          "validate_notebook": {
+            "type": "string",
+            "defaultValue": "member_b/11_validate_STUB"
+          }
+        },
+        "variables": {
+          "iter": {
+            "type": "String",
+            "defaultValue": "0"
+          },
+          "iter_tmp": {
+            "type": "String",
+            "defaultValue": "0"
+          },
+          "remaining": {
+            "type": "String",
+            "defaultValue": "0"
+          }
+        },
+        "activities": [
+          {
+            "name": "NB_03_candidates",
+            "type": "DatabricksNotebook",
+            "dependsOn": [],
+            "policy": {
+              "timeout": "0.04:00:00",
+              "retry": 0,
+              "retryIntervalInSeconds": 120,
+              "secureOutput": false
+            },
+            "linkedServiceName": {
+              "referenceName": "ls_databricks",
+              "type": "LinkedServiceReference"
+            },
+            "typeProperties": {
+              "notebookPath": {
+                "value": "@concat(pipeline().parameters.repo_path, 'member_a/03_extract_candidates')",
+                "type": "Expression"
+              },
+              "baseParameters": {
+                "run_id": {
+                  "value": "@pipeline().parameters.run_id",
+                  "type": "Expression"
+                }
+              }
+            }
+          },
+          {
+            "name": "NB_04_embeddings",
+            "type": "DatabricksNotebook",
+            "dependsOn": [
+              {
+                "activity": "NB_03_candidates",
+                "dependencyConditions": [
+                  "Succeeded"
+                ]
+              }
+            ],
+            "policy": {
+              "timeout": "0.04:00:00",
+              "retry": 0,
+              "retryIntervalInSeconds": 120,
+              "secureOutput": false
+            },
+            "linkedServiceName": {
+              "referenceName": "ls_databricks",
+              "type": "LinkedServiceReference"
+            },
+            "typeProperties": {
+              "notebookPath": {
+                "value": "@concat(pipeline().parameters.repo_path, 'member_a/04_embeddings')",
+                "type": "Expression"
+              },
+              "baseParameters": {
+                "run_id": {
+                  "value": "@pipeline().parameters.run_id",
+                  "type": "Expression"
+                }
+              }
+            }
+          },
+          {
+            "name": "NB_05_anchoring",
+            "type": "DatabricksNotebook",
+            "dependsOn": [
+              {
+                "activity": "NB_04_embeddings",
+                "dependencyConditions": [
+                  "Succeeded"
+                ]
+              }
+            ],
+            "policy": {
+              "timeout": "0.04:00:00",
+              "retry": 0,
+              "retryIntervalInSeconds": 120,
+              "secureOutput": false
+            },
+            "linkedServiceName": {
+              "referenceName": "ls_databricks",
+              "type": "LinkedServiceReference"
+            },
+            "typeProperties": {
+              "notebookPath": {
+                "value": "@concat(pipeline().parameters.repo_path, 'member_a/05_anchoring')",
+                "type": "Expression"
+              },
+              "baseParameters": {
+                "run_id": {
+                  "value": "@pipeline().parameters.run_id",
+                  "type": "Expression"
+                }
+              }
+            }
+          },
+          {
+            "name": "NB_11_validate_it0",
+            "type": "DatabricksNotebook",
+            "dependsOn": [
+              {
+                "activity": "NB_05_anchoring",
+                "dependencyConditions": [
+                  "Succeeded"
+                ]
+              }
+            ],
+            "policy": {
+              "timeout": "0.04:00:00",
+              "retry": 0,
+              "retryIntervalInSeconds": 120,
+              "secureOutput": false
+            },
+            "linkedServiceName": {
+              "referenceName": "ls_databricks",
+              "type": "LinkedServiceReference"
+            },
+            "typeProperties": {
+              "notebookPath": {
+                "value": "@concat(pipeline().parameters.repo_path, pipeline().parameters.validate_notebook)",
+                "type": "Expression"
+              },
+              "baseParameters": {
+                "run_id": {
+                  "value": "@pipeline().parameters.run_id",
+                  "type": "Expression"
+                },
+                "iteration": "0"
+              }
+            }
+          },
+          {
+            "name": "Set_remaining_it0",
+            "type": "SetVariable",
+            "dependsOn": [
+              {
+                "activity": "NB_11_validate_it0",
+                "dependencyConditions": [
+                  "Succeeded"
+                ]
+              }
+            ],
+            "typeProperties": {
+              "variableName": "remaining",
+              "value": {
+                "value": "@string(activity('NB_11_validate_it0').output.runOutput.n_rejected_b4)",
+                "type": "Expression"
+              }
+            }
+          },
+          {
+            "name": "Until_closed_loop",
+            "type": "Until",
+            "typeProperties": {
+              "expression": {
+                "value": "@or(equals(variables('remaining'), '0'), greaterOrEquals(int(variables('iter')), pipeline().parameters.max_iterations))",
+                "type": "Expression"
+              },
+              "timeout": "0.06:00:00",
+              "activities": [
+                {
+                  "name": "Set_iter_tmp",
+                  "type": "SetVariable",
+                  "typeProperties": {
+                    "variableName": "iter_tmp",
+                    "value": {
+                      "value": "@string(add(int(variables('iter')), 1))",
+                      "type": "Expression"
+                    }
+                  }
+                },
+                {
+                  "name": "Set_iter",
+                  "type": "SetVariable",
+                  "dependsOn": [
+                    {
+                      "activity": "Set_iter_tmp",
+                      "dependencyConditions": [
+                        "Succeeded"
+                      ]
+                    }
+                  ],
+                  "typeProperties": {
+                    "variableName": "iter",
+                    "value": {
+                      "value": "@variables('iter_tmp')",
+                      "type": "Expression"
+                    }
+                  }
+                },
+                {
+                  "name": "NB_06_reanchor",
+                  "type": "DatabricksNotebook",
+                  "dependsOn": [
+                    {
+                      "activity": "Set_iter",
+                      "dependencyConditions": [
+                        "Succeeded"
+                      ]
+                    }
+                  ],
+                  "policy": {
+                    "timeout": "0.04:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 120,
+                    "secureOutput": false
+                  },
+                  "linkedServiceName": {
+                    "referenceName": "ls_databricks",
+                    "type": "LinkedServiceReference"
+                  },
+                  "typeProperties": {
+                    "notebookPath": {
+                      "value": "@concat(pipeline().parameters.repo_path, 'member_a/06_reanchor')",
+                      "type": "Expression"
+                    },
+                    "baseParameters": {
+                      "run_id": {
+                        "value": "@pipeline().parameters.run_id",
+                        "type": "Expression"
+                      },
+                      "iteration": {
+                        "value": "@variables('iter')",
+                        "type": "Expression"
+                      }
+                    }
+                  }
+                },
+                {
+                  "name": "NB_11_validate_loop",
+                  "type": "DatabricksNotebook",
+                  "dependsOn": [
+                    {
+                      "activity": "NB_06_reanchor",
+                      "dependencyConditions": [
+                        "Succeeded"
+                      ]
+                    }
+                  ],
+                  "policy": {
+                    "timeout": "0.04:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 120,
+                    "secureOutput": false
+                  },
+                  "linkedServiceName": {
+                    "referenceName": "ls_databricks",
+                    "type": "LinkedServiceReference"
+                  },
+                  "typeProperties": {
+                    "notebookPath": {
+                      "value": "@concat(pipeline().parameters.repo_path, pipeline().parameters.validate_notebook)",
+                      "type": "Expression"
+                    },
+                    "baseParameters": {
+                      "run_id": {
+                        "value": "@pipeline().parameters.run_id",
+                        "type": "Expression"
+                      },
+                      "iteration": {
+                        "value": "@variables('iter')",
+                        "type": "Expression"
+                      }
+                    }
+                  }
+                },
+                {
+                  "name": "Set_remaining",
+                  "type": "SetVariable",
+                  "dependsOn": [
+                    {
+                      "activity": "NB_11_validate_loop",
+                      "dependencyConditions": [
+                        "Succeeded"
+                      ]
+                    }
+                  ],
+                  "typeProperties": {
+                    "variableName": "remaining",
+                    "value": {
+                      "value": "@string(activity('NB_11_validate_loop').output.runOutput.n_rejected_b4)",
+                      "type": "Expression"
+                    }
+                  }
+                }
+              ]
+            },
+            "dependsOn": [
+              {
+                "activity": "Set_remaining_it0",
+                "dependencyConditions": [
+                  "Succeeded"
+                ]
+              }
+            ],
+            "description": "Until verifica conditia DUPA corp, deci corpul ruleaza o data chiar daca nu exista respingeri; 06_reanchor iese imediat cu 0 propuneri (fara apeluri LLM). Nu il punem intr-un If: ADF nu permite Until imbricat in If."
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -14,8 +14,16 @@ REPO_ROOT = os.path.abspath(os.path.join(os.getcwd(), "..", ".."))
 if os.path.join(REPO_ROOT, "src") not in sys.path:
     sys.path.insert(0, os.path.join(REPO_ROOT, "src"))
 
-with open(os.path.join(REPO_ROOT, "config", "project_config.json"), encoding="utf-8") as f:
+import re as _re
+
+# Ce fisier de configurare folosim: cel principal sau, pentru incercari in Free Edition, free_edition_test.json
+dbutils.widgets.text("config", "project_config.json", "config")
+_cfg_name = dbutils.widgets.get("config").strip()
+if not _re.fullmatch(r"[A-Za-z0-9_\-]{1,64}\.json", _cfg_name):
+    raise ValueError("config invalid: doar un nume de fisier .json din folderul config/")
+with open(os.path.join(REPO_ROOT, "config", _cfg_name), encoding="utf-8") as f:
     CFG = json.load(f)
+print("config:", _cfg_name)
 
 dbutils.widgets.text("run_id", "dev-001", "run_id")
 dbutils.widgets.text("catalog", CFG["catalog"], "catalog")
@@ -67,6 +75,8 @@ def llm_params() -> dict:
     """Parametri simpli pentru providers.build_llm. Secretele se citesc aici, pe driver."""
     a, e = CFG["anchoring"], CFG["embeddings"]
     p = {"provider": a["llm_provider"], "temperature": a["rerank_temperature"]}
+    if a["llm_provider"] == "fake_test":
+        return p
     if a["llm_provider"] == "azure_openai":
         p["endpoint"], p["key"] = aoai_secrets()
         p.update(deployment=a["rerank_deployment"], api_version=e["api_version"])
@@ -78,6 +88,8 @@ def llm_params() -> dict:
 
 def llm_name() -> str:
     a = CFG["anchoring"]
+    if a["llm_provider"] == "fake_test":
+        return "fake-llm-test-only"
     return a["rerank_deployment"] if a["llm_provider"] == "azure_openai" else a["llm_model"]
 
 

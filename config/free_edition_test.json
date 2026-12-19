@@ -1,0 +1,67 @@
+{
+  "_comment": "Doar pentru a incerca notebook-urile in Databricks Free Edition pe datele de test din sample_data/. Fara Azure, fara modele AI reale (hashing_test si fake_test). Rezultatele de aici NU sunt rezultate experimentale.",
+
+  "catalog": "workspace",
+  "schemas": {"bronze": "bronze", "silver": "silver", "gold": "gold"},
+
+  "storage": {
+    "arxiv_bronze_path": "/Volumes/workspace/bronze/raw/arxiv/",
+    "cso_bronze_path": "/Volumes/workspace/bronze/raw/cso/"
+  },
+
+  "arxiv": {
+    "categories": ["cs.AI", "cs.LG"],
+    "year_from": 2015,
+    "year_to": 2026,
+    "min_abstract_chars": 50,
+    "kaggle_dataset": "Cornell-University/arxiv",
+    "kaggle_secret": "kaggle-api-key"
+  },
+
+  "cso": {
+    "relations_used": ["superTopicOf", "relatedEquivalent", "preferentialEquivalent", "contributesTo"]
+  },
+
+  "holdout_stub": {"fraction": 0.3, "seed": 3, "min_depth": 2},
+
+  "candidates": {
+    "ngram_min": 1,
+    "ngram_max": 4,
+    "min_doc_freq": 3,
+    "max_candidates": 200,
+    "contexts_per_candidate": 5,
+    "max_context_chars": 400,
+    "llm_filter_enabled": false,
+    "llm_filter_top_n": 200,
+    "llm_filter_batch": 40
+  },
+
+  "embeddings": {
+    "provider": "hashing_test",
+    "st_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "secret_scope": "kv-tbox",
+    "endpoint_secret": "aoai-endpoint",
+    "key_secret": "aoai-key",
+    "use_entra_id": false,
+    "deployment": "",
+    "dimensions": 256,
+    "batch_size": 64,
+    "parallel_requests": 2,
+    "api_version": "2024-10-21"
+  },
+
+  "anchoring": {
+    "top_k": 10,
+    "tau": null,
+    "oracle_llm_sample": null,
+    "novel_llm_sample": 50,
+    "llm_provider": "fake_test",
+    "rerank_deployment": "",
+    "llm_base_url": "",
+    "llm_model": "",
+    "llm_key_secret": "llm-key",
+    "rerank_temperature": 0.0,
+    "rerank_parallel_requests": 2,
+    "max_reanchor_iterations": 2
+  }
+}

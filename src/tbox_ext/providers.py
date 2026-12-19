@@ -46,10 +46,15 @@ class SentenceTransformerEmbedder:
 
 def embedder_model_name(p: dict) -> str:
     """Numele cu care se cache-uiesc vectorii (diferit per furnizor si model)."""
+    if p["provider"] == "hashing_test":
+        return "hashing-test-only"
     return p["st_model"] if p["provider"] == "sentence_transformers" else p["deployment"]
 
 
 def build_embedder(p: dict):
+    if p["provider"] == "hashing_test":          # DOAR pentru a incerca notebook-urile fara niciun model
+        from .embeddings import HashingEmbedder
+        return HashingEmbedder(dim=256)
     if p["provider"] == "sentence_transformers":
         return SentenceTransformerEmbedder(p["st_model"], p.get("batch_size", 64))
     if p["provider"] == "azure_openai":
@@ -59,6 +64,9 @@ def build_embedder(p: dict):
 
 
 def build_llm(p: dict):
+    if p["provider"] == "fake_test":             # DOAR pentru a incerca notebook-urile fara niciun model
+        from .rerank import FakeLLM
+        return FakeLLM()
     if p["provider"] == "azure_openai":
         return AzureChatLLM(p["endpoint"], p["deployment"], p["api_version"], p.get("key"),
                             p.get("temperature"))

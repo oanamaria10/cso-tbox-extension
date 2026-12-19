@@ -1,7 +1,7 @@
 {
   "name": "pl_01_ingest",
   "properties": {
-    "description": "Ingestie: CSO (HTTP) si arXiv (API Kaggle sau landing manual) in bronze, apoi bronze->silver in Databricks. Parametrul arxiv_source: 'kaggle' (descarcare prin API) sau 'landing' (fisier urcat manual).",
+    "description": "Ingestie: CSO prin HTTP (Copy) in bronze; arXiv fie descarcat de pe Kaggle de notebook-ul 00b (arxiv_source = 'kaggle'), fie copiat din containerul landing (arxiv_source = 'landing'); apoi bronze->silver in Databricks.",
     "parameters": {
       "run_id": {
         "type": "string",
@@ -13,7 +13,7 @@
       },
       "cso_relative_url": {
         "type": "string",
-        "defaultValue": "<calea-fisierului-CSV-de-pe-pagina-downloads>"
+        "defaultValue": "download/version-3.5/CSO.3.5.csv.zip"
       },
       "arxiv_source": {
         "type": "string",
@@ -60,6 +60,13 @@
             "storeSettings": {
               "type": "HttpReadSettings",
               "requestMethod": "GET"
+            },
+            "formatSettings": {
+              "type": "BinaryReadSettings",
+              "compressionProperties": {
+                "type": "ZipDeflateReadSettings",
+                "preserveZipFileNameAsFolder": false
+              }
             }
           },
           "sink": {
@@ -80,45 +87,32 @@
           },
           "ifTrueActivities": [
             {
-              "name": "Copy_arXiv_Kaggle_to_bronze",
-              "type": "Copy",
+              "name": "NB_00b_download_arxiv",
+              "type": "DatabricksNotebook",
               "dependsOn": [],
               "policy": {
-                "timeout": "0.06:00:00",
-                "retry": 2,
-                "retryIntervalInSeconds": 300
+                "timeout": "0.03:00:00",
+                "retry": 1,
+                "retryIntervalInSeconds": 300,
+                "secureOutput": false
               },
-              "inputs": [
-                {
-                  "referenceName": "ds_http_kaggle_arxiv_zip",
-                  "type": "DatasetReference",
-                  "parameters": {}
-                }
-              ],
-              "outputs": [
-                {
-                  "referenceName": "ds_adls_bronze_folder",
-                  "type": "DatasetReference",
-                  "parameters": {
-                    "folder": {
-                      "value": "@concat('arxiv/', formatDateTime(pipeline().TriggerTime, 'yyyy-MM-dd'))",
-                      "type": "Expression"
-                    }
-                  }
-                }
-              ],
+              "linkedServiceName": {
+                "referenceName": "ls_databricks",
+                "type": "LinkedServiceReference"
+              },
               "typeProperties": {
-                "source": {
-                  "type": "BinarySource",
-                  "storeSettings": {
-                    "type": "HttpReadSettings",
-                    "requestMethod": "GET"
-                  }
+                "notebookPath": {
+                  "value": "@concat(pipeline().parameters.repo_path, 'member_a/00b_download_arxiv')",
+                  "type": "Expression"
                 },
-                "sink": {
-                  "type": "BinarySink",
-                  "storeSettings": {
-                    "type": "AzureBlobFSWriteSettings"
+                "baseParameters": {
+                  "run_id": {
+                    "value": "@pipeline().parameters.run_id",
+                    "type": "Expression"
+                  },
+                  "snapshot": {
+                    "value": "@formatDateTime(pipeline().TriggerTime, 'yyyy-MM-dd')",
+                    "type": "Expression"
                   }
                 }
               }

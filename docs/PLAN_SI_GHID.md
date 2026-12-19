@@ -6,7 +6,7 @@
 
 ## Ce facem, pe scurt
 
-Avem o ontologie de informatică, **CSO** (Computer Science Ontology): un arbore cu vreo 14.000 de noțiuni, de genul „inteligență artificială → învățare automată → deep learning”. Arborele rămâne mereu în urmă, pentru că noțiunile noi (de exemplu „retrieval-augmented generation”) apar mai repede decât le adaugă cineva.
+Avem o ontologie de informatică, **CSO** (Computer Science Ontology): un arbore cu vreo 15.000 de noțiuni, de genul „inteligență artificială → învățare automată → deep learning”. Arborele rămâne mereu în urmă, pentru că noțiunile noi (de exemplu cele apărute după iulie 2025) apar mai repede decât le adaugă cineva.
 
 Proiectul nostru face asta automat:
 
@@ -31,7 +31,7 @@ Teoria din spate e exact **Cursul 8** (ancorare semantică și ordine ontologic�
 - bucla de re-propunere (B4);
 - costul și timpul fiecărui pas.
 
-**Membrul B: logica și evaluarea**
+**Membrul B (Daria): logica și evaluarea**
 - ontologia scrisă formal (OWL), cu regulile ei;
 - lista oficială cu cele 20% noțiuni ascunse;
 - verificatorul care acceptă sau respinge propunerile;
@@ -78,7 +78,7 @@ Regula de aur: **schema celor două tabele se schimbă doar împreună**, cu o n
 
 ## Calendarul (8 săptămâni)
 
-| Săpt. | Oana (A) | Colegul (B) | La final avem |
+| Săpt. | Oana (A) | Daria (B) | La final avem |
 |---|---|---|---|
 | S1 | Citește codul, rulează testele | Citește Cursul 8, explorează CSO | Planul arătat profesorului |
 | S2 | Conturi + Azure + Data Factory | CSO → OWL, prima rulare a reasoner-ului | Datele ajung în cloud; ontologia se încarcă |
@@ -103,19 +103,19 @@ Grila spune: în fiecare săptămână trebuie să rămână ceva care rulează.
    python tests/run_tests.py
    ```
    Trebuie să apară „OK: 10 teste”.
-2. **GitHub:** cont gratuit, plus GitHub Student Developer Pack (education.github.com). A creează repo-ul și îl invită pe B ca colaborator.
+2. **GitHub:** cont gratuit, plus GitHub Student Developer Pack (education.github.com). Oana creează repo-ul și o invită pe Daria ca colaborator.
 3. **Databricks Free Edition** (gratuit, fără card): aici exersăm și testăm înainte de Azure. Legăm repo-ul ca „Git folder”.
 
-### Doar A (Oana)
+### Doar Oana (A)
 
 4. **Kaggle** (gratuit): de acolo luăm datele arXiv. CSO se descarcă fără cont de pe cso.kmi.open.ac.uk.
 5. **Azure for Students:** 100 $ credit pe 12 luni, fără card, cu emailul facultății.
 6. **În Azure:** resource group, stocare (ADLS), Key Vault, Data Factory. Pașii detaliați sunt în `README.md`.
 7. **Databricks în Azure,** abia când suntem gata de rularea reală: așa ne ajung cele 14 zile de probă și creditul.
 8. **Modelele AI:** verificăm cota pe contul de student. Embeddings-urile merg gratuit pe cluster; pentru LLM vedem ce cotă avem.
-9. **Îl invităm pe B** în resource group cu rolul Contributor (Access control → Add role assignment).
+9. **O invităm pe Daria** în resource group cu rolul Contributor (Access control → Add role assignment).
 
-### Doar B
+### Doar Daria (B)
 
 4. Local: `pip install owlready2`. Reasoner-ul HermiT vine cu el, dar are nevoie de Java instalat.
 5. Acceptă invitația în Azure când vine. Până atunci lucrezi local și în Free Edition, cu datele de test.

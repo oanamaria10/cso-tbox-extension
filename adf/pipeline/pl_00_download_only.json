@@ -1,0 +1,70 @@
+{
+  "name": "pl_00_download_only",
+  "properties": {
+    "description": "Doar descarcarea ontologiei CSO in bronze (Copy HTTP). Nu are nevoie de Databricks. arXiv se descarca din pl_01_ingest, cu notebook-ul 00b.",
+    "parameters": {
+      "cso_relative_url": {
+        "type": "string",
+        "defaultValue": "download/version-3.5/CSO.3.5.csv.zip"
+      }
+    },
+    "activities": [
+      {
+        "name": "Copy_CSO_to_bronze",
+        "type": "Copy",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.06:00:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 300
+        },
+        "inputs": [
+          {
+            "referenceName": "ds_http_cso_file",
+            "type": "DatasetReference",
+            "parameters": {
+              "relativeUrl": {
+                "value": "@pipeline().parameters.cso_relative_url",
+                "type": "Expression"
+              }
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "referenceName": "ds_adls_bronze_folder",
+            "type": "DatasetReference",
+            "parameters": {
+              "folder": {
+                "value": "@concat('cso/', formatDateTime(pipeline().TriggerTime, 'yyyy-MM-dd'))",
+                "type": "Expression"
+              }
+            }
+          }
+        ],
+        "typeProperties": {
+          "source": {
+            "type": "BinarySource",
+            "storeSettings": {
+              "type": "HttpReadSettings",
+              "requestMethod": "GET"
+            },
+            "formatSettings": {
+              "type": "BinaryReadSettings",
+              "compressionProperties": {
+                "type": "ZipDeflateReadSettings",
+                "preserveZipFileNameAsFolder": false
+              }
+            }
+          },
+          "sink": {
+            "type": "BinarySink",
+            "storeSettings": {
+              "type": "AzureBlobFSWriteSettings"
+            }
+          }
+        }
+      }
+    ]
+  }
+}
