@@ -1,18 +1,3 @@
-"""Evaluarea (Membrul B): Hits@k, MRR, Wu-Palmer, acoperire/precizie, consistenta, duplicate, cost uman,
-McNemar, kappa, analiza erorilor. Functii pure peste liste de dict-uri (aceleasi coloane ca tabelele),
-deci rulabile identic local si in Databricks.
-
-Definitii (toate pe un SET de candidati cu parinti gold cunoscuti = `holdout_oracle`):
-  B0, B1 : lista ordonata din `rank`; refuz doar daca scorul B1 rank-1 < tau (cand tau e dat).
-  B2     : lista ordonata de LLM (alegerea pe locul 1); parent None = "la expert".
-  B3     : B2 + validator: propunerea ramane DOAR daca verdictul (iteratia 0) e `accepted`.
-  B4     : propunerea FINALA a buclei (ultima iteratie); ramane doar daca ultimul verdict e `accepted`.
-  Corect = parintele propus e UNUL dintre parintii gold. Un refuz NU e corect (Hits@1 il numara ca ratare);
-  de aceea B3/B4 raporteaza si acoperirea si precizia.
-  Wu-Palmer = 2*d(lca) / (d(a)+d(b)), cu d = adancime+1 (radacina=1), maxim peste parintii gold.
-Toate metricile se calculeaza pe INTERSECTIA candidatilor care au randuri pentru toate metodele
-(LLM-ul poate rula doar pe un esantion), ca comparatiile sa fie corecte.
-"""
 from __future__ import annotations
 
 import math
@@ -25,7 +10,6 @@ from .cso import Taxonomy
 METHOD_ORDER = ("B0", "B1", "B2", "B3", "B4")
 
 
-# ------------------------------------------------------------------ Wu-Palmer
 def wu_palmer(tx: Taxonomy, a: str, b: str) -> float:
     depth = tx.depths_cache()
     if a not in tx.labels or b not in tx.labels:
@@ -34,25 +18,22 @@ def wu_palmer(tx: Taxonomy, a: str, b: str) -> float:
     common = anc_a & anc_b
     if not common:
         return 0.0
-    d = lambda t: max(depth.get(t, 0), 0) + 1          # noqa: E731  (radacina = 1)
+    d = lambda t: max(depth.get(t, 0), 0) + 1
     return 2 * max(d(c) for c in common) / (d(a) + d(b))
 
 
-# ------------------------------------------------------------------ rezultate per candidat
 def _ranked(rows: list[dict]) -> list[str]:
     return [r["parent_id"] for r in sorted(rows, key=lambda r: r["rank"]) if r["parent_id"] is not None]
 
 
 def build_outcomes(anchoring: list[dict], validation: list[dict], eval_set: str = "holdout_oracle",
                    tau: float | None = None) -> dict[str, dict[str, dict]]:
-    """outcomes[metoda][candidate_id] = {'ranked': [...], 'top1': parent|None, 'anchored': bool,
-    'verdict': ..., 'explanation': ..., 'sources': [...]}"""
     rows = [r for r in anchoring if r["eval_set"] == eval_set]
     verd: dict[tuple, dict] = {}
     for v in validation:
         verd[(v["candidate_id"], v["method"], v["iteration"], v["parent_id"])] = v
 
-    by = defaultdict(lambda: defaultdict(list))                     # (metoda, it) -> cand -> randuri
+    by = defaultdict(lambda: defaultdict(list))
     for r in rows:
         by[(r["method"], r["iteration"])][r["candidate_id"]].append(r)
 
@@ -100,7 +81,6 @@ def _correct(top1: str | None, gold: list[str]) -> bool:
 def evaluate_methods(outcomes: dict, gold: dict[str, list[str]], full: Taxonomy,
                      consistent_fn: Callable[[str | None, list[str] | None], bool] | None = None,
                      validation: Iterable[dict] = (), common_only: bool = True) -> dict[str, dict]:
-    """Metricile pe metoda. `consistent_fn(parent, sources)` vine din SymbolicValidator.consistent."""
     methods = [m for m in METHOD_ORDER if outcomes.get(m)]
     cands = [c for c in gold if all(c in outcomes[m] for m in methods)] if common_only else sorted(gold)
     res: dict[str, dict] = {}
@@ -141,7 +121,6 @@ def evaluate_methods(outcomes: dict, gold: dict[str, list[str]], full: Taxonomy,
 
 def duplicate_rate(validation: list[dict], method: str = "B2", iteration: int = 0,
                    eval_set: str | None = None) -> dict:
-    """Cate propuneri sunt `duplicate_of` (concepte 'noi' care existau deja sub alt nume)."""
     vs = [v for v in validation if v["method"] == method and v["iteration"] == iteration
           and (eval_set is None or v["eval_set"] == eval_set)]
     d = sum(v["verdict"] == "duplicate_of" for v in vs)
@@ -156,10 +135,7 @@ def verdict_breakdown(validation: list[dict], method: str, iteration: int | None
     return dict(cnt)
 
 
-# ------------------------------------------------------------------ statistica
 def mcnemar(outcomes: dict, gold: dict[str, list[str]], a: str, b: str) -> dict:
-    """McNemar pe 'top-1 corect' (refuzul = gresit), pe candidatii comuni. Test exact (binomial) daca
-    b+c < 25, altfel chi^2 cu corectie de continuitate."""
     x = y = 0
     for c, g in gold.items():
         if c in outcomes[a] and c in outcomes[b]:
@@ -179,7 +155,6 @@ def mcnemar(outcomes: dict, gold: dict[str, list[str]], a: str, b: str) -> dict:
 
 
 def cohen_kappa(a: list, b: list) -> float:
-    """Acord intre doi adnotatori pe etichete discrete."""
     if len(a) != len(b) or not a:
         raise ValueError("liste de aceeasi lungime, nevide")
     n = len(a)
@@ -189,13 +164,11 @@ def cohen_kappa(a: list, b: list) -> float:
     return 1.0 if pe == 1 else (po - pe) / (1 - pe)
 
 
-# ------------------------------------------------------------------ analiza erorilor
 def error_cases(outcomes: dict, gold: dict[str, list[str]], labels: dict[str, str], limit: int = 5) -> dict[str, list[dict]]:
-    """Exemple concrete pentru paper. Fiecare caz: candidat, ce a propus AI-ul, gold, verdict/motiv."""
     cases: dict[str, list[dict]] = {k: [] for k in
                                     ("corrected_by_loop", "loop_exhausted", "wrong_but_accepted",
                                      "validator_false_reject", "ai_error_caught")}
-    lab = lambda p: labels.get(p, p) if p else None            # noqa: E731
+    lab = lambda p: labels.get(p, p) if p else None
     for c, g in gold.items():
         b2, b3, b4 = (outcomes[m].get(c) for m in ("B2", "B3", "B4"))
         if not (b2 and b3):
@@ -219,11 +192,8 @@ def error_cases(outcomes: dict, gold: dict[str, list[str]], labels: dict[str, st
     return {k: v[:limit] for k, v in cases.items()}
 
 
-# ------------------------------------------------------------------ evaluare manuala (S7, cu Oana)
 def manual_eval_items(anchoring: list[dict], n: int = 50, seed: int = 2026,
                       eval_set: str = "novel", method: str = "B2") -> list[dict]:
-    """Esantion reproductibil de n noțiuni `novel` cu propunerea lor (rank 1). Aceleasi 50 pentru ambii
-    adnotatori; fiecare completeaza separat: is_cs_concept (0/1) si parent_correct (0/1)."""
     props = {r["candidate_id"]: r for r in anchoring
              if r["eval_set"] == eval_set and r["method"] == method and r["rank"] == 1 and r["iteration"] == 0
              and r["parent_id"] is not None}

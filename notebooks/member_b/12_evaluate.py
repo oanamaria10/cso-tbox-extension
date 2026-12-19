@@ -1,9 +1,4 @@
 # Databricks notebook source
-# MAGIC %md
-# MAGIC # 12 · Evaluare (Membrul B)
-# MAGIC Hits@1/5, MRR, Wu-Palmer, acoperire/precizie, consistență, duplicate, cost uman, McNemar, analiza erorilor.
-# MAGIC **Toate cifrele din paper vin din acest notebook, rulat pe `run_id`-ul final.** Ieșiri: `gold.evaluation_metrics`,
-# MAGIC `gold.evaluation_cases`, `gold.manual_eval_sheet`.
 
 # COMMAND ----------
 
@@ -32,10 +27,6 @@ tau = MB["evaluation"]["tau"]
 
 # COMMAND ----------
 
-# MAGIC %md ## Calitate pe `holdout_oracle`
-
-# COMMAND ----------
-
 out = E.build_outcomes(anch, vals, "holdout_oracle", tau)
 metrics = E.evaluate_methods(out, gold, full, validator.consistent)
 import pandas as pd
@@ -44,13 +35,9 @@ display(pd.DataFrame(metrics).T)
 comparisons = {f"{a}_vs_{b}": E.mcnemar(out, gold, a, b) for a, b in (("B1", "B2"), ("B2", "B3"), ("B3", "B4"), ("B2", "B4"))}
 print(comparisons)
 
-# solidetatea regulilor: cât de des respinge validatorul părintele CORECT? (calibrează pragurile)
+
 audit = audit_on_gold(validator, [r for r in anch if r["eval_set"] == "holdout_oracle"], gold)
 print("audit gold:", audit)
-
-# COMMAND ----------
-
-# MAGIC %md ## Setul `novel`: duplicate și cost uman (nu există gold)
 
 # COMMAND ----------
 
@@ -61,7 +48,7 @@ print("verdicte B2:", E.verdict_breakdown(vals, "B2", 0), "| B4:", E.verdict_bre
 
 # COMMAND ----------
 
-# scriere (format lung: usor de pus în tabele de paper)
+
 rows = []
 for m, d in metrics.items():
     for k, v in d.items():
@@ -84,7 +71,7 @@ spark.sql(f"DELETE FROM {GOLD}.evaluation_cases WHERE run_id = '{RUN_ID}'")
 if case_rows:
     spark.createDataFrame(case_rows, cschema).write.format("delta").mode("append").saveAsTable(f"{GOLD}.evaluation_cases")
 
-# evaluarea manuală (S7): aceleași 50 de noțiuni `novel` pentru amândoi; fiecare completează SEPARAT
+
 sheet = E.manual_eval_items(anch, MB["evaluation"]["manual_eval_n"], MB["evaluation"]["manual_eval_seed"])
 if sheet:
     spark.createDataFrame(sheet).write.format("delta").mode("overwrite").option("overwriteSchema", "true") \

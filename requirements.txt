@@ -6,3 +6,4 @@ openai>=1.40,<2
 azure-identity>=1.15
 sentence-transformers>=2.7     # doar daca embeddings.provider = "sentence_transformers"
 owlready2>=0.46   # Membrul B (OWL + HermiT, cere Java pentru reasoner)
+z3-solver>=4.12

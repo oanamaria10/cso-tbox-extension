@@ -22,7 +22,7 @@ from tbox_ext.embeddings import HashingEmbedder, cosine_topk  # noqa: E402
 from tbox_ext.pipeline import (anchor_all, build_class_index, closed_loop,  # noqa: E402
                                discovered_candidates, holdout_oracle_candidates)
 from tbox_ext.text import clean_abstract, normalize_term, singularize  # noqa: E402
-from tbox_ext.validator_stub import validate_stub  # noqa: E402
+from tbox_ext.validator import SymbolicValidator, ValidatorConfig  # noqa: E402
 
 import numpy as np  # noqa: E402
 
@@ -191,7 +191,8 @@ def test_end_to_end_local():
     for r in rows:
         I.check_anchoring_row(r)
         assert r["parent_id"] is None or r["parent_id"] in tb80.labels  # niciodata un parinte din holdout
-    rows, vals = closed_loop(rows, lambda rs: validate_stub(rs, tb80), tb80, llm, "test", max_iterations=2)
+    validator = SymbolicValidator(tb80, {}, ValidatorConfig(branch_max_depth=2, branch_min_size=2))
+    rows, vals = closed_loop(rows, lambda rs: validator.validate(rs), tb80, llm, "test", max_iterations=2)
     assert all(r["iteration"] <= 2 for r in rows)
     # un parinte respins nu mai e propus din nou pentru acelasi candidat
     rejected = {(v["candidate_id"], v["parent_id"]) for v in vals if v["verdict"] == "rejected"}

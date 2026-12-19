@@ -5,7 +5,7 @@ Notebook-urile Databricks le apeleaza din interiorul functiilor Spark (mapInPand
 
 Partea Membrului A:  text, cso, candidates, embeddings, anchoring, rerank, reanchor
 Interfata comuna:    interface (schemele celor doua tabele)
-Doar pentru teste:   validator_stub (inlocuit de validatorul OWL al Membrului B)
+Partea Membrului B:  holdout, branches, owl_export, validator, evaluation
 """
 
 __version__ = "0.1.0"
