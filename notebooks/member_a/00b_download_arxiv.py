@@ -41,7 +41,13 @@ print("destinatie:", target_dir)
 # COMMAND ----------
 
 token = dbutils.secrets.get(CFG["embeddings"]["secret_scope"], A.get("kaggle_secret", "kaggle-api-key"))
-work = tempfile.mkdtemp(prefix="arxiv_", dir="/local_disk0/tmp" if os.path.isdir("/local_disk0/tmp") else None)
+# Spatiul de lucru: un Volume Unity Catalog (merge si pe serverless, unde discul local e mic).
+# Pe un cluster clasic s-ar putea folosi si /local_disk0, dar Volume-ul merge peste tot.
+spark.sql(f"CREATE VOLUME IF NOT EXISTS {CATALOG}.{CFG['schemas']['bronze']}.raw")
+vol_root = f"/Volumes/{CATALOG}/{CFG['schemas']['bronze']}/raw"
+work = os.path.join(vol_root, f"tmp_arxiv_{snap}")
+shutil.rmtree(work, ignore_errors=True)
+os.makedirs(work, exist_ok=True)
 zip_path = os.path.join(work, "arxiv.zip")
 
 with requests.get(url, headers={"Authorization": f"Bearer {token}"}, stream=True, timeout=(30, 600)) as r:
@@ -56,7 +62,7 @@ print(f"arhiva descarcata: {size_zip / 1e9:.2f} GB")
 
 # COMMAND ----------
 
-# Dezarhivare pe discul local al clusterului, apoi copiere in ADLS (bronze/arxiv/<snapshot>/)
+# Dezarhivare in Volume, apoi copiere in ADLS (bronze/arxiv/<snapshot>/)
 with zipfile.ZipFile(zip_path) as z:
     members = [m for m in z.namelist() if m.endswith(".json") and not m.startswith(("/", "..")) and ".." not in m]
     if not members:
@@ -66,7 +72,7 @@ with zipfile.ZipFile(zip_path) as z:
         local = os.path.join(work, os.path.basename(m))
         with z.open(m) as src, open(local, "wb") as dst:
             shutil.copyfileobj(src, dst, length=16 * 1024 * 1024)
-        dbutils.fs.cp("file:" + local, target_dir + os.path.basename(m))
+        dbutils.fs.cp(local, target_dir + os.path.basename(m))
         copied.append((os.path.basename(m), os.path.getsize(local)))
         os.remove(local)
 os.remove(zip_path)
